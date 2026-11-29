@@ -2,6 +2,8 @@
   const gate = document.getElementById("slides-gate");
   if (!gate) return;
   const id = gate.dataset.id;
+  const privatePage = gate.dataset.kind === "project";
+  const item = privatePage ? "project" : "presentation";
   const heading = document.getElementById("gate-heading");
   const form = document.getElementById("unlock-form");
   const input = document.getElementById("access-key");
@@ -32,7 +34,7 @@
   let notePages = [];
   let feedbackTimer;
   const footer = document.getElementById("slide-footer");
-  const nav = footer.querySelector(".deck-tools");
+  const nav = footer?.querySelector(".deck-tools");
   const navigation = nav && createSlideNavigation(nav, {
     step: delta => toolbarAction("step", { delta }),
     go: number => toolbarAction("go", { number }),
@@ -75,6 +77,10 @@
     clearTimeout(feedbackTimer);
     try {
       await navigator.clipboard.writeText(link.href);
+      if (privatePage) {
+        viewer.contentWindow.postMessage({ type: "bixing-project:copied" }, "*");
+        return;
+      }
       copyLabel.textContent = "Copied";
       copyStatus.textContent = "Share link copied.";
       feedbackTimer = setTimeout(() => {
@@ -82,22 +88,23 @@
         copyStatus.textContent = "";
       }, 2200);
     } catch {
-      copyLabel.textContent = "Copy share link";
-      copyStatus.textContent = "";
+      if (copyLabel) copyLabel.textContent = "Copy share link";
+      if (copyStatus) copyStatus.textContent = "";
       shareField.value = link.href;
       if (!shareDialog.open) shareDialog.showModal();
       shareField.focus();
       shareField.select();
     }
   }
-  copyButton.addEventListener("mousedown", event => {
+  copyButton?.addEventListener("mousedown", event => {
     // Keep the editor steady until the link is copied.
     if (event.button === 0 && document.activeElement?.id === "meeting-notes-text") event.preventDefault();
   });
-  copyButton.addEventListener("click", copyShareLink);
+  copyButton?.addEventListener("click", copyShareLink);
   shareDialog.addEventListener("close", () => {
     shareField.value = "";
-    copyButton.focus({ preventScroll: true });
+    if (privatePage) viewer.contentWindow.postMessage({ type: "bixing-project:focus-share" }, "*");
+    else copyButton.focus({ preventScroll: true });
   });
   function hashParts() {
     return location.hash.slice(1).split("&").filter(Boolean);
@@ -112,7 +119,7 @@
     return Number.isSafeInteger(number) ? number : 1;
   }
   function applySlideHash() {
-    if (!viewerReady) return;
+    if (!viewerReady || privatePage) return;
     const number = slideNumber();
     // The sandbox has an opaque origin, so messaging is bound to this frame's window.
     viewer.contentWindow.postMessage({ type: "bixing-slide:go", number }, "*");
@@ -131,6 +138,7 @@
   viewer.addEventListener("load", () => {
     if (!accessCode) return;
     viewerReady = true;
+    if (privatePage) return;
     try {
       const preference = localStorage.getItem(previewKey);
       if (preference === "true" || preference === "false") {
@@ -143,6 +151,14 @@
   window.addEventListener("message", event => {
     const message = event.data;
     if (!accessCode || !viewerReady || event.source !== viewer.contentWindow || event.origin !== "null") return;
+    if (privatePage) {
+      if (message?.type === "bixing-project:share") copyShareLink();
+      if (message?.type === "bixing-project:title" && typeof message.title === "string") {
+        const title = message.title.trim();
+        if (title) document.title = title.slice(0, 140);
+      }
+      return;
+    }
     if (navigation && message?.type === "bixing-toolbar:state") {
       const { number, total, open } = message;
       if (!Number.isSafeInteger(number) || !Number.isSafeInteger(total) ||
@@ -188,14 +204,14 @@
     const saved = savedCode();
     const codes = [...new Set([canonicalCode(value), saved].filter(Boolean))];
     if (!codes.length) {
-      if (value !== null) showCodeError("Enter a 12-character code or paste this presentation’s share link.", fromField);
+      if (value !== null) showCodeError("Enter a 12-character code or paste this " + item + "’s share link.", fromField);
       return;
     }
     const request = new AbortController();
     pending = request;
     button.disabled = true;
     form.setAttribute("aria-busy", "true");
-    status.textContent = "Opening presentation…";
+    status.textContent = "Opening " + item + "…";
     let wrongCode = false;
     try {
       const response = await fetch(gate.dataset.payload || "./deck.bin", {
@@ -210,23 +226,23 @@
         try { plain = await decrypt(payload, code); } catch { continue; }
         if (pending !== request) return;
         const html = new TextDecoder().decode(plain);
-        notePages = readNotePages(html);
+        if (!privatePage) notePages = readNotePages(html);
         // The policy must precede the author's markup. The outer doctype keeps standards mode.
         viewer.setAttribute("sandbox", "allow-scripts");
         viewer.referrerPolicy = "no-referrer";
         viewerReady = false;
         if (nav) nav.hidden = true;
-        footer.removeAttribute("data-navigation");
+        footer?.removeAttribute("data-navigation");
         accessCode = code;
         viewer.srcdoc = prefix + html.replace(/^\s*<!doctype\s+html(?:\s[^>]*)?>/i, "");
         remember(code);
         input.value = "";
         clearSharedCode();
-        if (startSlide) history.replaceState(history.state, "", location.pathname + location.search + "#" + startSlide);
+        if (!privatePage && startSlide) history.replaceState(history.state, "", location.pathname + location.search + "#" + startSlide);
         heading.hidden = true;
         status.textContent = "";
         viewer.hidden = false;
-        copyButton.hidden = false;
+        if (copyButton) copyButton.hidden = false;
         viewer.focus({ preventScroll: true });
         return;
       }
@@ -235,8 +251,9 @@
       throw new Error("Invalid access code");
     } catch {
       if (request === pending) {
-        if (wrongCode) showCodeError("This code doesn’t open the slides. Check the presenter’s link.", fromField);
-        else status.textContent = "The slides could not be loaded. Try again.";
+        const documentName = privatePage ? "project" : "slides";
+        if (wrongCode) showCodeError("This code doesn’t open the " + documentName + ". Check the share link.", fromField);
+        else status.textContent = "The " + documentName + " could not be loaded. Try again.";
       }
     } finally {
       if (request === pending) {
@@ -258,7 +275,7 @@
     let link;
     try { link = new URL(value); } catch { /* The input feedback below also covers malformed links. */ }
     if (!link || link.origin !== location.origin || link.pathname.replace(/\/$/, "") !== location.pathname.replace(/\/$/, "")) {
-      showCodeError("Paste the share link for this presentation.", true);
+      showCodeError("Paste the share link for this " + item + ".", true);
       return;
     }
     const fragment = new URLSearchParams(link.hash.slice(1));

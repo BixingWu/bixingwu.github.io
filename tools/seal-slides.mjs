@@ -1,20 +1,20 @@
-import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
 import { link, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, rmdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repository = await realpath(fileURLToPath(new URL('../', import.meta.url)));
-function manifest(project, id, listed = Boolean(project)) {
-  const routing = project ? `type: slides
-url: /GroupMeeting/${project}/
+function manifest(target, id, listed = target.named && !target.page) {
+  const routing = target.named ? `type: slides
+url: ${target.url}
 report_id: "${id}"
 ` : '';
   return `---
-title: Shared slides
-${routing}${listed ? `project: "${project}"\n` : ''}build:
+title: ${target.page ? 'Private project' : 'Shared slides'}
+${routing}${target.page ? 'private_page: true\n' : ''}${listed ? `project: "${target.name}"\n` : ''}build:
   list: ${listed ? 'local' : 'never'}
-${project ? '  publishResources: false\n' : ''}sitemap:
+${target.named ? '  publishResources: false\n' : ''}sitemap:
   disable: true
 ---
 `;
@@ -141,7 +141,7 @@ function encrypt(html, { key, context }) {
   return Buffer.concat([Buffer.from('BWS1', 'ascii'), iv, cipher.update(html), cipher.final(), cipher.getAuthTag()]);
 }
 
-async function currentProject(destination, project) {
+async function currentProject(destination, target) {
   if (!(await lstat(destination)).isDirectory() || await realpath(destination) !== destination) {
     throw new Error('The project bundle must be a regular site directory.');
   }
@@ -150,14 +150,14 @@ async function currentProject(destination, project) {
   const current = await readFile(index, 'utf8');
   const oldId = /^report_id: "([0-9a-f]{32})"$/m.exec(current)?.[1];
   // Accept existing bundles created before the project directory was introduced.
-  if (!oldId || (current !== manifest(project, oldId) && current !== manifest(project, oldId, false))) {
-    throw new Error('This directory is not a project managed by the slide packager.');
+  if (!oldId || (current !== manifest(target, oldId) && current !== manifest(target, oldId, false))) {
+    throw new Error('This directory is not a protected bundle managed by this tool.');
   }
   return oldId;
 }
 
-async function reviseProject(staging, destination, project, shareFile, html) {
-  const id = await currentProject(destination, project);
+async function reviseProject(staging, destination, target, shareFile, html) {
+  const id = await currentProject(destination, target);
   const supplied = path.resolve(shareFile);
   const resolved = await realpath(supplied);
   if (insideRepository(supplied) || insideRepository(resolved) || !(await lstat(resolved)).isFile()) {
@@ -165,7 +165,7 @@ async function reviseProject(staging, destination, project, shareFile, html) {
   }
   const url = new URL((await readFile(resolved, 'utf8')).trim());
   const code = new URLSearchParams(url.hash.slice(1)).get('p')?.replaceAll('-', '').toLowerCase();
-  if (url.origin !== 'https://bixingwu.com' || url.pathname !== `/GroupMeeting/${project}/` ||
+  if (url.origin !== 'https://bixingwu.com' || url.pathname !== target.url ||
       !/^[0-9a-hjkmnp-tv-z]{12}$/.test(code ?? '')) throw new Error('Choose the saved share link for this project.');
   const name = `deck-${id}.bin`;
   const existing = path.join(destination, name);
@@ -180,17 +180,17 @@ async function reviseProject(staging, destination, project, shareFile, html) {
   try { original = Buffer.concat([reader.update(bytes.subarray(16, -16)), reader.final()]); }
   catch { throw new Error('The saved link does not open the current report.'); }
   if (original.equals(html)) {
-    console.log(`/GroupMeeting/${project}/ already contains this revision.`);
+    console.log(`${target.url} already contains this revision.`);
     return;
   }
   const candidate = path.join(staging, name);
   await writeFile(candidate, encrypt(html, keys), { flag: 'wx' });
   await rename(candidate, existing);
-  console.log(`Updated /GroupMeeting/${project}/ using its existing share link.`);
+  console.log(`Updated ${target.url} using its existing share link.`);
 }
 
-async function replaceProject(staging, destination, project, filename) {
-  await currentProject(destination, project);
+async function replaceProject(staging, destination, target, filename) {
+  await currentProject(destination, target);
   const index = path.join(destination, 'index.md');
   // Install the new ciphertext exclusively before atomically changing the reader's manifest.
   const newPayload = path.join(destination, filename);
@@ -203,25 +203,32 @@ async function replaceProject(staging, destination, project, filename) {
   }
 }
 
-async function publish(staging, directory, project, id, replace, filename) {
-  const name = project || id;
+async function publish(staging, directory, target, replace, filename) {
+  const { name, named } = target;
   const destination = path.join(directory, name);
   const names = await readdir(directory);
   const existing = names.find(entry => entry.toLowerCase() === name.toLowerCase());
   if (existing && existing !== name) throw new Error('An existing project uses different capitalization. Use its exact name.');
   if (replace) {
     if (!existing) throw new Error('This project does not exist yet. Omit --replace to create it.');
-    await replaceProject(staging, destination, project, filename);
+    await replaceProject(staging, destination, target, filename);
   } else {
-    if (existing) throw new Error(project ? 'This project already exists. Use --replace to publish a new report at its address.' : 'The generated address already exists. Run the command again.');
+    if (existing) throw new Error(named ? 'This address already exists. Use --revise-with to retain access or --replace for a new code.' : 'The generated address already exists. Run the command again.');
     await rename(staging, destination);
   }
 }
 
-async function seal({ filename, project, replace, shareFile }) {
+async function seal({ filename, project, page, replace, shareFile, expectedSha256 }) {
   const html = await readDeck(filename);
-  const directory = await outputDirectory(project ? 'GroupMeeting' : 'slides');
-  const lock = project && path.join(repository, `.seal-lock-${project.toLowerCase()}`);
+  if (expectedSha256 && createHash('sha256').update(html).digest('hex') !== expectedSha256) {
+    throw new Error('The chosen HTML differs from the reviewed file. Check the selected preview before sealing.');
+  }
+  const id = randomBytes(16).toString('hex');
+  const section = page ? '' : project ? 'GroupMeeting' : 'slides';
+  const name = page || project || id;
+  const target = { name, page: Boolean(page), named: Boolean(page || project), url: '/' + [section, name].filter(Boolean).join('/') + '/' };
+  const directory = await outputDirectory(section);
+  const lock = target.named && path.join(repository, `.seal-lock-${page ? 'page.' : ''}${name.toLowerCase()}`);
   if (lock) {
     try {
       await mkdir(lock);
@@ -234,21 +241,19 @@ async function seal({ filename, project, replace, shareFile }) {
   try {
     staging = await mkdtemp(path.join(repository, '.seal-'));
     if (shareFile) {
-      await reviseProject(staging, path.join(directory, project), project, shareFile, html);
+      await reviseProject(staging, path.join(directory, name), target, shareFile, html);
       return;
     }
-    const id = randomBytes(16).toString('hex');
     const passcode = newCode();
     const payload = encrypt(html, encryptionKey(id, passcode));
-    const payloadName = project ? `deck-${id}.bin` : 'deck.bin';
-    const url = project ? `/GroupMeeting/${project}/` : `/slides/${id}/`;
+    const payloadName = target.named ? `deck-${id}.bin` : 'deck.bin';
     await writeFile(path.join(staging, payloadName), payload, { flag: 'wx' });
-    await writeFile(path.join(staging, 'index.md'), manifest(project, id), { flag: 'wx' });
-    await publish(staging, directory, project, id, replace, payloadName);
+    await writeFile(path.join(staging, 'index.md'), manifest(target, id), { flag: 'wx' });
+    await publish(staging, directory, target, replace, payloadName);
     // Once the new manifest is live, output its code even if housekeeping later fails.
-    console.log(`https://bixingwu.com${url}#p=${passcode.match(/.{4}/g).join('-')}`);
+    console.log(`https://bixingwu.com${target.url}#p=${passcode.match(/.{4}/g).join('-')}`);
     if (replace) {
-      const bundle = path.join(directory, project);
+      const bundle = path.join(directory, name);
       for (const entry of await readdir(bundle, { withFileTypes: true })) {
         if (entry.isFile() && entry.name !== payloadName && /^deck-[0-9a-f]{32}\.bin$/.test(entry.name)) {
           await unlink(path.join(bundle, entry.name));
@@ -265,25 +270,30 @@ async function seal({ filename, project, replace, shareFile }) {
 }
 
 function options(args) {
-  const usage = 'Usage: node tools/seal-slides.mjs [--project Ocula [--replace | --revise-with /private/share-link.txt]] /private/deck.html';
-  let filename, project, shareFile, replace = false;
+  const usage = 'Usage: node tools/seal-slides.mjs [--project NAME | --page ROUTE] [--replace | --revise-with /private/share-link.txt] [--expect-sha256 <digest>] /private/page.html';
+  let filename, project, page, shareFile, expectedSha256, replace = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (arg === '--project' && project === undefined) {
-      project = args[++i] || '';
-      if (project.length > 64 || !/^[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*$/.test(project) ||
-          /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(project)) {
+    if ((arg === '--project' || arg === '--page') && project === undefined && page === undefined) {
+      const name = args[++i] || '';
+      if (name.length > 64 || !/^[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*$/.test(name) ||
+          /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(name)) {
         throw new Error('Choose a project name of 1–64 ASCII letters, digits, or internal hyphens, starting with a letter.');
       }
+      if (arg === '--page') page = name;
+      else project = name;
     } else if (arg === '--revise-with' && !shareFile) {
       shareFile = args[++i];
       if (!shareFile || shareFile.startsWith('-') || shareFile.includes('://')) throw new Error(usage);
+    } else if (arg === '--expect-sha256' && expectedSha256 === undefined) {
+      expectedSha256 = (args[++i] || '').toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(expectedSha256)) throw new Error('Specify the 64 hexadecimal digits of the reviewed HTML’s SHA-256 digest.');
     } else if (arg === '--replace' && !replace) replace = true;
     else if (arg.startsWith('-') || filename) throw new Error(usage);
     else filename = arg;
   }
-  if (!filename || ((shareFile || replace) && !project) || (shareFile && replace)) throw new Error(usage);
-  return { filename, project, replace, shareFile };
+  if (!filename || ((shareFile || replace) && !project && !page) || (shareFile && replace)) throw new Error(usage);
+  return { filename, project, page, replace, shareFile, expectedSha256 };
 }
 
 try {

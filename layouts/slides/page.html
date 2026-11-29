@@ -1,9 +1,10 @@
 {{ define "main" }}
+{{ $privatePage := .Params.private_page | default false }}
 {{ $id := default (path.Base .File.Dir) .Params.report_id }}
 {{ $filename := cond (isset .Params "report_id") (printf "deck-%s.bin" $id) "deck.bin" }}
 {{ $payload := .Resources.Get $filename }}
 {{ if not $payload }}{{ errorf "Missing encrypted slide resource %s for %s" $filename .Path }}{{ end }}
-<main id="slides-gate" data-id="{{ $id }}" data-payload="{{ $payload.RelPermalink }}">
+<main id="slides-gate" data-id="{{ $id }}" data-payload="{{ $payload.RelPermalink }}"{{ if $privatePage }} data-kind="project"{{ end }}>
   <section id="gate-heading" class="gate-card" aria-labelledby="gate-title">
     <h1 id="gate-title">{{ default .Title .Params.project }}</h1>
     <form id="unlock-form" novalidate>
@@ -13,12 +14,13 @@
         <p id="unlock-status" role="status" aria-live="polite"></p>
         <p id="access-help">You can also paste the full share link.</p>
       </div>
-      <button id="unlock-slides" type="submit" disabled>Open slides</button>
+      <button id="unlock-slides" type="submit" disabled>{{ if $privatePage }}Open project{{ else }}Open slides{{ end }}</button>
     </form>
-    <noscript>Enable JavaScript to decrypt these slides on your device.</noscript>
+    <noscript>Enable JavaScript to decrypt {{ if $privatePage }}this page{{ else }}these slides{{ end }} on your device.</noscript>
   </section>
-  <iframe id="slide-viewer" title="{{ with .Params.project }}{{ . }} presentation{{ else }}Shared presentation{{ end }}" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
+  <iframe id="slide-viewer" title="{{ if $privatePage }}Private project{{ else }}{{ with .Params.project }}{{ . }} presentation{{ else }}Shared presentation{{ end }}{{ end }}" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
 </main>
+{{ if not $privatePage }}
 {{ $template := readFile "tools/slides-template.html" }}
 <footer id="slide-footer">
   {{ range slice "meeting-navigation-style" "meeting-navigation" "meeting-notes" }}
@@ -35,9 +37,10 @@
   </button>
   <span id="share-link-status" role="status" aria-live="polite" aria-atomic="true"></span>
 </footer>
+{{ end }}
 <dialog id="share-link-dialog" aria-labelledby="share-link-title" aria-describedby="share-link-help">
-  <h2 id="share-link-title">Share this presentation</h2>
-  <p id="share-link-help">Copy the full link below. Anyone with it can open the slides.</p>
+  <h2 id="share-link-title">Share this {{ if $privatePage }}project{{ else }}presentation{{ end }}</h2>
+  <p id="share-link-help">Copy the full link below. Anyone with it can open the {{ if $privatePage }}project{{ else }}slides{{ end }}.</p>
   <input id="share-link-value" type="text" aria-label="Private share link" autocomplete="off" autocapitalize="none" spellcheck="false" readonly>
   <form method="dialog">
     <button id="close-share-link">Done</button>

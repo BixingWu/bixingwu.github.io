@@ -19,15 +19,15 @@
   {{ with resources.Get "assets/paper-reader.js" | fingerprint }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
   {{ if .IsPage }}
     {{ with resources.Get "assets/slides-gate.css" | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
-  {{ end }}
-  {{ if .IsPage }}
-    {{ $template := readFile "tools/slides-template.html" }}
-    {{ $fonts := findRE `(?s)<style id="report-fonts">.*?</style>` $template }}
-    {{ $license := findRE `(?s)<!-- Bundled typefaces and licenses.*?-->` $template }}
-    {{ if or (ne (len $fonts) 1) (ne (len $license) 1) }}{{ errorf "The slide template must contain the report fonts and their licenses." }}{{ end }}
-    {{ (index $fonts 0) | safeHTML }}
-    {{ $credit := strings.TrimSuffix "-->" (strings.TrimPrefix "<!-- " (index $license 0)) }}
-    {{ with resources.FromString "assets/report-font-licenses.txt" $credit }}<link rel="license" href="{{ .RelPermalink }}">{{ end }}
+    {{ if not .Params.private_page }}
+      {{ $template := readFile "tools/slides-template.html" }}
+      {{ $fonts := findRE `(?s)<style id="report-fonts">.*?</style>` $template }}
+      {{ $license := findRE `(?s)<!-- Bundled typefaces and licenses.*?-->` $template }}
+      {{ if or (ne (len $fonts) 1) (ne (len $license) 1) }}{{ errorf "The slide template must contain the report fonts and their licenses." }}{{ end }}
+      {{ (index $fonts 0) | safeHTML }}
+      {{ $credit := strings.TrimSuffix "-->" (strings.TrimPrefix "<!-- " (index $license 0)) }}
+      {{ with resources.FromString "assets/report-font-licenses.txt" $credit }}<link rel="license" href="{{ .RelPermalink }}">{{ end }}
+    {{ end }}
     {{ with resources.Get "assets/slides-gate.js" | fingerprint }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
   {{ end }}
 </head>
