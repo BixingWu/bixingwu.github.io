@@ -18,7 +18,7 @@
     </form>
     <noscript>Enable JavaScript to decrypt {{ if $privatePage }}this page{{ else }}these slides{{ end }} on your device.</noscript>
   </section>
-  <iframe id="slide-viewer" title="{{ if $privatePage }}Private project{{ else }}{{ with .Params.project }}{{ . }} presentation{{ else }}Shared presentation{{ end }}{{ end }}" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
+  <iframe id="slide-viewer" title="{{ if $privatePage }}Private project{{ else }}{{ with .Params.project }}{{ . }} presentation{{ else }}Shared presentation{{ end }}{{ end }}" sandbox="allow-scripts"{{ if $privatePage }} allow="autoplay" allowfullscreen{{ end }} referrerpolicy="no-referrer" hidden></iframe>
 </main>
 {{ if not $privatePage }}
 {{ $template := readFile "tools/slides-template.html" }}
