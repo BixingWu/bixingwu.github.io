@@ -84,7 +84,6 @@
         <h2 id="works-heading">Selected publications</h2>
         {{ $hasEqualContribution := false }}
         {{ range partialCached "publications.html" site.Home }}
-        {{ $paper := . }}
         {{ $webPaper := .page }}
         {{ $name := .short_name }}
         {{ $preview := .figure }}
@@ -135,7 +134,7 @@
             {{ else }}{{ with .project }}
             <a class="primary" href="{{ . }}" aria-label="{{ $name }} project page">Project page<svg class="icon outward" aria-hidden="true"><use href="#outward"/></svg></a>
             {{ end }}{{ end }}
-            {{ with .pdf }}<a href="{{ . }}" aria-label="Read the {{ $name }} PDF">{{ if or $webPaper $paper.project }}PDF{{ else }}Paper{{ end }}</a>{{ end }}
+            {{ with (.url | default .pdf) }}<a href="{{ . }}" aria-label="View the {{ $name }} paper">Paper</a>{{ end }}
             {{ with .code }}<a href="{{ . }}" aria-label="{{ $name }} source code">Code</a>{{ end }}
             {{ with .bibtex }}<a href="{{ . }}" download aria-label="Download the {{ $name }} BibTeX citation">BibTeX</a>{{ end }}
           </div>

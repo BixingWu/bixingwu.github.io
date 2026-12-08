@@ -27,7 +27,7 @@
         {{ else }}{{ with .project }}
         <a class="primary" href="{{ . }}" aria-label="{{ $paper.short_name }} project page">Project page<svg class="icon outward" aria-hidden="true"><use href="#outward"/></svg></a>
         {{ end }}{{ end }}
-        {{ with .pdf }}<a href="{{ . }}" aria-label="Read the {{ $paper.short_name }} PDF">PDF</a>{{ end }}
+        {{ with (.url | default .pdf) }}<a href="{{ . }}" aria-label="View the {{ $paper.short_name }} paper">Paper</a>{{ end }}
         {{ with .code }}<a href="{{ . }}" aria-label="{{ $paper.short_name }} source code">Code</a>{{ end }}
       </div>
     </article>
