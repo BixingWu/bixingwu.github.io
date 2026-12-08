@@ -28,6 +28,7 @@ params:
       figure_width: 1461
       figure_height: 777
       figure_label: overview
+      figure_source: "/paper/ocula/#S0.F1"
       figure_alt: Ocula's gaze over a show-jumping video. Starting at the center, it follows the rider across three frames and predicts where to look next, sampling densely around each fixation and sparsely elsewhere.
       summary: Ocula is a visual encoder that uses its own sparse observations to choose where to look next, keeping fine detail near a learned gaze and coarse coverage of the whole frame under a fixed patch budget.
       project: https://ocula-asp.github.io/

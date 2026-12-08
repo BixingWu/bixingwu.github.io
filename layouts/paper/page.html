@@ -35,6 +35,7 @@
     {{ with .Params.affiliations }}<p class="paper-affiliations">{{ range $i, $name := . }}<span><sup>{{ add $i 1 }}</sup> {{ $name }}</span> {{ end }}</p>{{ end }}
     {{ with .Params.author_note }}<p class="author-note">{{ . }}</p>{{ end }}
     <div class="reader-resources" role="group" aria-label="Paper resources">
+      {{ with $paper.project }}<a href="{{ . }}">Project page</a>{{ end }}
       {{ with $paper.reader_pdf }}<a href="{{ . }}">PDF</a>{{ end }}
       {{ with $paper.source_url }}<a href="{{ . }}">{{ $paper.source_label }}</a>{{ end }}
       {{ with $paper.code }}<a href="{{ . }}">Code</a>{{ end }}
@@ -63,9 +64,9 @@
       <figure class="overview-figure">
         {{ with $paper.image }}
         {{ $small := .Resize "800x webp q88" }}{{ $large := .Resize "1440x webp q90" }}
-        <a href="{{ $paper.figure | relURL }}" data-figure-zoom aria-label="Enlarge {{ $paper.short_name }} method overview"><img {{ printf `style="view-transition-name: figure-%s"` ($paper.short_name | urlize) | safeHTMLAttr }} src="{{ $small.RelPermalink }}" srcset="{{ $small.RelPermalink }} {{ $small.Width }}w, {{ $large.RelPermalink }} {{ $large.Width }}w" sizes="(max-width: 54rem) 92vw, 46rem" width="{{ .Width }}" height="{{ .Height }}" fetchpriority="high" alt="{{ $paper.figure_alt }}"></a>
+        <a href="{{ $paper.figure | relURL }}" data-figure-zoom aria-label="Enlarge {{ $paper.short_name }} {{ $paper.figure_label | default "method overview" }}"><img {{ printf `style="view-transition-name: figure-%s"` ($paper.short_name | urlize) | safeHTMLAttr }} src="{{ $small.RelPermalink }}" srcset="{{ $small.RelPermalink }} {{ $small.Width }}w, {{ $large.RelPermalink }} {{ $large.Width }}w" sizes="(max-width: 54rem) 92vw, 50.5rem" width="{{ .Width }}" height="{{ .Height }}" fetchpriority="high" alt="{{ $paper.figure_alt }}"></a>
         {{ end }}
-        <figcaption><span>{{ $paper.short_name }} method overview</span>{{ with .Params.overview_id }}<a href="#{{ . }}">View in context</a>{{ end }}</figcaption>
+        <figcaption><span>{{ $paper.short_name }} {{ $paper.figure_label | default "method overview" }}</span>{{ with .Params.overview_id }}<a href="#{{ . }}">View in context</a>{{ end }}</figcaption>
       </figure>
       <article class="paper-body{{ if .Params.publication }} paper-native{{ end }}" aria-label="{{ $paper.short_name }} full text">
         {{ if .Params.publication }}{{ .Content }}{{ else }}{{ with resources.Get (printf "%s/body.html" $assetDir) }}{{ .Content | safeHTML }}{{ else }}{{ errorf "Missing full text for %s" $.Title }}{{ end }}{{ end }}

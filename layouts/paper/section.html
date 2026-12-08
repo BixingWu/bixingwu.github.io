@@ -24,6 +24,7 @@
       <div class="resources" role="group" aria-label="Resources for {{ .short_name }}">
         {{ if $webPaper }}
         <a class="primary" href="{{ $webPaper.RelPermalink }}" aria-label="Read {{ .short_name }} online">Read paper<svg class="icon" aria-hidden="true"><use href="#forward"/></svg></a>
+        {{ with .project }}<a href="{{ . }}" aria-label="{{ $paper.short_name }} project page">Project page</a>{{ end }}
         {{ else }}{{ with .project }}
         <a class="primary" href="{{ . }}" aria-label="{{ $paper.short_name }} project page">Project page<svg class="icon outward" aria-hidden="true"><use href="#outward"/></svg></a>
         {{ end }}{{ end }}

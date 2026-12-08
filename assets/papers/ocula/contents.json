@@ -1,0 +1,50 @@
+[
+  {
+    "id": "abstract1",
+    "title": "Abstract"
+  },
+  {
+    "id": "S1",
+    "title": "1 Introduction"
+  },
+  {
+    "id": "S2",
+    "title": "2 Related Work"
+  },
+  {
+    "id": "S3",
+    "title": "3 Method"
+  },
+  {
+    "id": "S4",
+    "title": "4 Experiments"
+  },
+  {
+    "id": "S5",
+    "title": "5 Conclusion and Discussion"
+  },
+  {
+    "id": "bib",
+    "title": "References"
+  },
+  {
+    "id": "A1",
+    "title": "Appendix A Method Details",
+    "appendix": true
+  },
+  {
+    "id": "A2",
+    "title": "Appendix B Evaluation Protocol",
+    "appendix": true
+  },
+  {
+    "id": "A3",
+    "title": "Appendix C Additional Results",
+    "appendix": true
+  },
+  {
+    "id": "A4",
+    "title": "Appendix D Gaze Analysis",
+    "appendix": true
+  }
+]
