@@ -6,14 +6,10 @@
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
-  <script>
-    try {
-      const theme = localStorage.getItem("appearance");
-      if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
-    } catch { /* Use the system theme. */ }
-  </script>
+  {{ partial "appearance.html" dict }}
   <title>{{ default .Title .Params.project }} · {{ site.Title }}</title>
   <link rel="icon" href="{{ "assets/icon.png" | relURL }}" type="image/png">
+  {{ partial "fonts.html" . }}
   {{ with resources.Get "style.css" | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
   {{ with resources.Get "assets/meeting-directory.css" | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
   {{ with resources.Get "assets/paper-reader.js" | fingerprint }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
@@ -29,6 +25,31 @@
       {{ with resources.FromString "assets/report-font-licenses.txt" $credit }}<link rel="license" href="{{ .RelPermalink }}">{{ end }}
     {{ end }}
     {{ with resources.Get "assets/slides-gate.js" | fingerprint }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
+    <script>
+      /* Arriving from the directory, the name is carried in from its entry and the rest of the sheet settles after it. */
+      addEventListener("pagereveal", event => {
+        const root = document.documentElement;
+        delete root.dataset.leaving;
+        delete root.dataset.arrived;
+        if (!event.viewTransition) return;
+        void root.offsetWidth;
+        root.dataset.arrived = "";
+      });
+    </script>
+  {{ else }}
+    <script>
+      /* Reached from a page that was still locked, its name comes back to its entry, and the list waits for it already set.
+         Reached any other way, nothing is carried in. */
+      addEventListener("pagereveal", event => {
+        const root = document.documentElement;
+        let expected = false;
+        try { expected = Date.now() - Number(sessionStorage.getItem("entry")) < 4000; sessionStorage.removeItem("entry"); } catch { /* Nothing is expected. */ }
+        if (!event.viewTransition) return;
+        if (expected) { root.dataset.returned = ""; return; }
+        root.dataset.arriving = "";
+        event.viewTransition.finished.finally(() => delete root.dataset.arriving);
+      });
+    </script>
   {{ end }}
 </head>
 <body class="{{ if .IsPage }}meeting-access{{ else }}meeting-directory{{ end }}">
@@ -37,15 +58,22 @@
     <symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 15.1A8.6 8.6 0 0 1 8.9 3.5a8.7 8.7 0 1 0 11.6 11.6z"/></symbol>
     <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
-    <symbol id="forward" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="unlock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.6-1.7"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2.6 12S6 5.6 12 5.6 21.4 12 21.4 12 18 18.4 12 18.4 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.7"/></symbol>
+    <symbol id="eye-off" viewBox="0 0 24 24"><path d="M4 4l16 16"/><path d="M10 5.8a8.6 8.6 0 0 1 2-.2c6 0 9.4 6.4 9.4 6.4a16.8 16.8 0 0 1-2.5 3.3M6.5 7.5A16.4 16.4 0 0 0 2.6 12S6 18.4 12 18.4a8.8 8.8 0 0 0 3.7-.8"/><path d="M9.9 10.2a2.7 2.7 0 0 0 3.8 3.8"/></symbol>
+    <symbol id="forward" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H5m6-6-6 6 6 6"/></symbol>
   </svg>
-  <header class="meeting-bar">
-    <div class="directory-width">
-      {{ if and .IsPage .Params.project }}
-        <a class="meeting-back" href="{{ .Parent.RelPermalink }}"><svg class="icon" aria-hidden="true"><use href="#forward"/></svg>{{ .Parent.Title }}</a>
-      {{ else }}
+  {{- $directory := site.GetPage "/GroupMeeting" }}
+  <header class="page-bar meeting-bar">
+    <div class="wrap">
+      <div class="crumbs">
         <a class="home-link" href="{{ site.Home.RelPermalink }}">{{ site.Title }}</a>
-      {{ end }}
+        {{- if .IsPage }}
+        <span aria-hidden="true">/</span>
+        <a href="{{ $directory.RelPermalink }}">{{ $directory.Title }}</a>
+        {{- end }}
+      </div>
       <button id="theme-toggle" type="button" hidden aria-label="Switch appearance" title="Switch appearance"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg></button>
     </div>
   </header>

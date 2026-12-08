@@ -1,23 +1,42 @@
-/* LaTeXML's semantic classes come from the published paper. */
-.paper-body .ltx_title { color: var(--ink); font-family: var(--display-face, system-ui); line-height: 1.25; text-align: start; }
-.paper-body :is(.ltx_title_section, .ltx_title_appendix, .ltx_title_bibliography), .paper-native > h2 { margin: 2.7rem 0 .9rem; font-size: clamp(1.45rem, 2.2vw, 1.85rem); letter-spacing: -.025em; }
-.paper-body :is(.ltx_title_subsection, .ltx_title_subsubsection, .ltx_title_paragraph), .paper-native > h3 { margin: 1.55rem 0 .5rem; font-size: 1.18em; letter-spacing: -.012em; }
-.paper-body :is(.ltx_title_subsubsection, .ltx_title_paragraph, .ltx_runin) { font-size: 1em; }
+/* LaTeXML's semantic classes come from the published paper.
+   Section titles are set in the reading face, a size up. Titles below them are labels, in the sans. */
+.paper-body .ltx_title, .paper-native > :is(h2, h3) { color: var(--ink); font-family: var(--text-face); font-weight: 600; line-height: 1.25; text-align: start; }
+.paper-body :is(.ltx_title_section, .ltx_title_appendix, .ltx_title_bibliography, .ltx_title_abstract), .paper-native > h2 { font-family: var(--serif-face); font-weight: 500; line-height: 1.16; }
+.paper-body :is(.ltx_title_section, .ltx_title_appendix, .ltx_title_bibliography), .paper-native > h2 { margin: 2.9rem 0 .85rem; font-size: clamp(1.6rem, 2.4vw, 1.95rem); letter-spacing: -.016em; }
+.paper-body :is(.ltx_title_subsection, .ltx_title_subsubsection, .ltx_title_paragraph), .paper-native > h3 { margin: 1.7rem 0 .45rem; font-size: 1.0625rem; letter-spacing: -.008em; }
+.paper-body :is(.ltx_title_subsubsection, .ltx_title_paragraph, .ltx_runin) { font-size: 1rem; }
 .paper-body .ltx_runin { margin: 1.1em 0 .25em; }
 .paper-body .ltx_title > .ltx_tag { margin-inline-end: .24em; }
-.paper-body .ltx_title_abstract { margin: 0 0 .6rem; font-size: 1.35rem; }
+.paper-body .ltx_title_abstract { margin: 0 0 .55rem; font-size: 1.45rem; letter-spacing: -.012em; }
 .paper-body .ltx_p, .paper-native > p { margin: .66em 0; }
+.paper-body :is(p.ltx_p, .ltx_itemize, .ltx_enumerate), .paper-native > :is(p, ol, ul, blockquote) { max-inline-size: 57ch; }
 .paper-native > h2:first-child { margin-top: 0; }
 .paper-native img { max-width: 100%; height: auto; }
-.paper-native > table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.paper-native > table :is(th, td) { padding: .35em .6em; border-bottom: 1px solid var(--rule); }
+.paper-native > table { display: block; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; margin-block: .9rem 1.7rem; }
+:is(.paper-native > table, .native-table table) {
+  border-collapse: collapse;
+  font-family: var(--text-face); font-size: .875rem; line-height: 1.45; font-variant-numeric: lining-nums tabular-nums;
+}
+:is(.paper-native > table, .native-table table) :is(th, td) { padding: .42em .55em; vertical-align: baseline; }
+:is(.paper-native > table, .native-table table) thead { border-block: 1px solid var(--quiet); }
+:is(.paper-native > table, .native-table table) th { font-weight: 600; color: var(--ink); }
+:is(.paper-native > table, .native-table table) tbody tr { border-bottom: 1px solid var(--rule); }
+:is(.paper-native > table, .native-table table) tbody tr:last-child { border-color: var(--quiet); }
+:is(.paper-native > table, .native-table table) :is(th, td):first-child { padding-inline-start: .2em; }
+:is(.paper-native > table, .native-table table) :is(th, td):last-child { padding-inline-end: .2em; }
+.native-table table { min-width: 100%; }
+/* An imported color key belongs to the paper, including when its caption distinguishes color from bold. */
+.paper-native table tbody td strong,
+.ltx_table:not(:has([style*="--ltx-fg-color"], [mathcolor])) .ltx_tabular tbody td .ltx_font_bold {
+  color: var(--blue); font-weight: 700;
+}
 .paper-body .ltx_p:has(math), .paper-body .ltx_listingline { overflow-x: auto; }
 .paper-body .ltx_ref { overflow-wrap: anywhere; }
 .paper-body cite { font-style: normal; white-space: nowrap; }
 .paper-body .ltx_font_bold { font-weight: 650; }
 .paper-body .ltx_font_medium { font-weight: 400; }
 .paper-body .ltx_font_italic { font-style: italic; }
-.paper-body .ltx_font_typewriter { font-family: ui-monospace, monospace; font-size: .91em; }
+.paper-body .ltx_font_typewriter { font-family: var(--mono-face); font-size: .84em; }
 .paper-body [style*="--ltx-fg-color"] {
   color: light-dark(color-mix(in srgb, var(--ltx-fg-color) 77%, black), color-mix(in srgb, var(--ltx-fg-color) 44%, white));
 }
@@ -28,10 +47,11 @@
 
 .paper-body figure { margin: 1.65rem 0; min-width: 0; }
 .paper-body .ltx_graphics { display: block; width: 100%; max-width: 100%; height: auto; margin-inline: auto; background: white; }
-.paper-body .ltx_caption { color: var(--quiet); font-size: .9rem; line-height: 1.5; text-align: start; }
+.paper-body figure > a[data-figure-zoom] { display: block; cursor: zoom-in; }
+.paper-body .ltx_caption { max-inline-size: 82ch; color: var(--quiet); font-family: var(--text-face); font-size: .875rem; line-height: 1.53; text-align: start; }
 .paper-body .ltx_caption:not(:first-child) { margin-block-start: .65rem; }
 .paper-body .ltx_caption:not(:last-child) { margin-block-end: .6rem; }
-.paper-body .ltx_caption > .ltx_tag { color: var(--ink); font-weight: 650; }
+.paper-body .ltx_caption > .ltx_tag { color: var(--ink); font-weight: 600; }
 .paper-body .ltx_flex_figure { display: flex; flex-wrap: wrap; gap: 1rem; }
 .paper-body .ltx_flex_cell { flex: 1 1 12rem; min-width: 0; }
 .paper-body .ltx_flex_size_1 { flex-basis: 100%; }
@@ -43,11 +63,14 @@
 .paper-body .ltx_transformed_inner { display: block; }
 .paper-body .paper-scroll { min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
 .paper-body .paper-scroll:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.paper-body .ltx_tabular { width: max-content; max-width: 100%; margin-inline: auto; border-block: 1px solid var(--quiet); border-collapse: collapse; font-size: .875rem; line-height: 1.4; font-variant-numeric: tabular-nums; overflow-wrap: normal; }
+.paper-body .ltx_tabular { width: max-content; max-width: 100%; margin-inline: auto; border-block: 1px solid var(--quiet); border-collapse: collapse; font-family: var(--text-face); font-size: .875rem; line-height: 1.4; font-variant-numeric: tabular-nums; overflow-wrap: normal; }
 .paper-body .ltx_tabular :is(th, td) { padding: .34em .53em; vertical-align: middle; text-align: start; }
 .paper-body .ltx_tabular th { color: var(--ink); font-weight: 600; }
 .paper-body .ltx_tabular :is(.ltx_border_t, .ltx_border_tt) { border-block-start: 1px solid var(--rule); }
 .paper-body .ltx_tabular :is(.ltx_border_b, .ltx_border_bb) { border-block-end: 1px solid var(--rule); }
+:where(.ltx_table .ltx_tabular:has(tr > :nth-child(5)) tbody tr:has(> th.ltx_th_row:first-child:not([rowspan], [colspan]))) > :is(th, td) {
+  border-block-end: 1px solid color-mix(in srgb, var(--rule) 65%, transparent);
+}
 .paper-body .ltx_tabular .ltx_align_center { text-align: center; }
 .paper-body .ltx_tabular .ltx_align_right { text-align: end; }
 .paper-body math { font-family: "STIX Two Math", "Cambria Math", math; }
@@ -55,9 +78,9 @@
 .paper-body .ltx_eqn_cell { padding: .15em 0; text-align: center; vertical-align: middle; }
 .paper-body .ltx_eqn_cell math[display="block"] { width: max-content; margin-inline: auto; }
 .paper-body :is(.ltx_eqn_center_padleft, .ltx_eqn_center_padright) { width: 50%; }
-.paper-body .ltx_eqn_eqno { padding-inline-start: .9em; text-align: right; white-space: nowrap; font-size: .86em; color: var(--quiet); }
+.paper-body .ltx_eqn_eqno { padding-inline-start: .9em; text-align: right; white-space: nowrap; font-family: var(--text-face); font-size: .8em; color: var(--quiet); }
 .paper-body .ltx_listing { padding: .7rem 0; border-block: 1px solid var(--rule); }
-.paper-body .ltx_listingline { padding: .13em 0; font-size: .94em; line-height: 1.5; }
+.paper-body .ltx_listingline { padding: .13em 0; font-size: .86em; line-height: 1.5; }
 
 .paper-body .ltx_biblist { padding: 0; list-style: none; font-size: .94em; }
 .paper-body .ltx_bibitem { position: relative; margin-block: .9em; padding-inline-start: 2.75em; }
@@ -72,4 +95,13 @@
 .paper-body .ltx_role_footnote .ltx_note_outer::after { content: ")"; }
 @media (max-width: 40rem) {
   .paper-body :is(.ltx_title_section, .ltx_title_appendix, .ltx_title_bibliography) { margin-top: 2.05rem; }
+  :is(.paper-native > table, .native-table table) { font-size: .875rem; }
+  .native-table[data-row-labels] :is(th, td):first-child,
+  .ltx_table .ltx_tabular:has(tr > :nth-child(5)) tr > th.ltx_th_row.ltx_align_left:first-child:not([colspan]) {
+    position: sticky; inset-inline-start: 0; z-index: 1;
+    background: var(--page); box-shadow: inset -1px -1px var(--rule), .35rem 0 var(--page);
+  }
+  .native-table[data-row-labels] :is(th, td):first-child {
+    min-inline-size: clamp(min(50vw, 9.75rem), 42vw, 10.75rem); max-inline-size: 11rem; overflow-wrap: break-word;
+  }
 }

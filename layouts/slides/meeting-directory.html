@@ -1,21 +1,49 @@
 {{ define "main" }}
-  <main id="main" class="directory-width directory-main" tabindex="-1">
-    <h1>{{ .Title }}</h1>
+  <main id="main" class="wrap directory-main" tabindex="-1">
+    <h1 class="page-title">{{ .Title }}</h1>
     {{ $projects := where (where .RegularPages "Params.project" "ne" nil) "Params.report_id" "ne" nil }}
     {{ if $projects }}
+    <p class="directory-lead">Slides from our group meetings. Each project opens with the code or link shared by the presenter.</p>
     <ul id="meeting-projects" aria-label="Projects">
       {{ range sort $projects "Params.project" }}
       <li>
-        <a class="meeting-project" href="{{ .RelPermalink }}">
-          <span class="project-name">{{ .Params.project }}</span>
-          <span class="project-access"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>Private</span>
-          <svg class="icon project-chevron" aria-hidden="true"><use href="#forward"/></svg>
+        <a class="meeting-project" href="{{ .RelPermalink }}" data-report="{{ .Params.report_id }}">
+          <span class="project-kind">Slides</span>
+          <span class="project-name" {{ printf `style="view-transition-name: entry-%s"` .Params.report_id | safeHTMLAttr }}>{{ .Params.project }}</span>
+          <span class="project-access"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg><span class="project-state">Private</span></span>
+          <svg class="icon project-arrow" aria-hidden="true"><use href="#forward"/></svg>
         </a>
       </li>
       {{ end }}
+      {{/* Encrypted pages that are not meeting slides are entered from here too. */}}
+      {{ range .Params.private_pages }}
+      {{ $entry := . }}
+      {{ with site.GetPage .path }}
+      <li>
+        <a class="meeting-project" href="{{ .RelPermalink }}" data-report="{{ .Params.report_id }}">
+          <span class="project-kind">{{ $entry.kind | default "Private page" }}</span>
+          <span class="project-name" {{ printf `style="view-transition-name: entry-%s"` .Params.report_id | safeHTMLAttr }}>{{ $entry.name }}</span>
+          <span class="project-access"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg><span class="project-state">Private</span></span>
+          <svg class="icon project-arrow" aria-hidden="true"><use href="#forward"/></svg>
+        </a>
+      </li>
+      {{ else }}{{ errorf "%s: private_pages refers to a missing page %q" $.Path .path }}{{ end }}
+      {{ end }}
     </ul>
+    <p class="directory-note">Decrypted in your browser. A code you enter stays on your device.</p>
+    <script>
+      /* Mark the projects this browser has opened before. Only whether a code is saved is used here. */
+      for (const link of document.querySelectorAll(".meeting-project[data-report]")) {
+        let opened = false;
+        try { opened = Boolean(localStorage.getItem("slides:access:" + link.dataset.report)); } catch { /* Storage is unavailable. */ }
+        if (!opened) continue;
+        link.classList.add("is-open");
+        link.querySelector(".project-state").textContent = "Opened on this device";
+        link.querySelector(".project-access use").setAttribute("href", "#unlock");
+      }
+    </script>
     {{ else }}
-    <p>No group meetings are listed yet.</p>
+    <p class="directory-lead">No group meetings are listed yet.</p>
     {{ end }}
   </main>
 {{ end }}

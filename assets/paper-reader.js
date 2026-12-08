@@ -10,10 +10,22 @@
       theme.setAttribute("aria-label", label);
       theme.querySelector("use")?.setAttribute("href", dark() ? "#sun" : "#moon");
     }
-    theme.addEventListener("click", () => {
-      root.dataset.theme = dark() ? "light" : "dark";
-      try { localStorage.setItem("appearance", root.dataset.theme); } catch { /* Keep this page's choice. */ }
+    function switchTheme() {
+      const mode = dark() ? "light" : "dark";
+      root.dataset.theme = mode;
+      try { localStorage.setItem("appearance", mode); } catch { /* Keep this page's choice. */ }
+      // The browser's chrome follows the choice.
+      for (const tint of document.querySelectorAll('meta[name="theme-color"]')) {
+        if (tint.dataset[mode]) tint.content = tint.dataset[mode];
+        tint.media = tint.media.includes("max-width") ? "(max-width: 56rem)" : "";
+      }
       updateThemeButton();
+    }
+    theme.addEventListener("click", () => {
+      if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return switchTheme();
+      // The whole page changes as one picture; nothing is carried on its own.
+      root.dataset.switching = "";
+      document.startViewTransition(switchTheme).finished.finally(() => delete root.dataset.switching);
     });
     system.addEventListener("change", updateThemeButton);
     updateThemeButton();

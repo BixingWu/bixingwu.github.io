@@ -1,0 +1,27 @@
+{{- /* Runs before first paint: applies a saved light or dark choice and tints the browser chrome to match.
+       "entrance" lets a page's opening animation play once per visit. "wall" starts the chrome in the haze
+       of the front page's wall on small screens, where the wall is what lies under it. */ -}}
+{{- if .wall }}
+<meta name="theme-color" content="#8ba8d0" media="(max-width: 56rem) and (prefers-color-scheme: light)" data-light="#8ba8d0" data-dark="#294368">
+<meta name="theme-color" content="#294368" media="(max-width: 56rem) and (prefers-color-scheme: dark)" data-light="#8ba8d0" data-dark="#294368">
+{{- end }}
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" data-light="#fbfaf7" data-dark="#0b0d13">
+<meta name="theme-color" content="#0b0d13" media="(prefers-color-scheme: dark)" data-light="#fbfaf7" data-dark="#0b0d13">
+<script>
+  try {
+    const appearance = localStorage.getItem("appearance");
+    if (appearance === "dark" || appearance === "light") {
+      document.documentElement.dataset.theme = appearance;
+      for (const tint of document.querySelectorAll('meta[name="theme-color"]')) {
+        tint.content = tint.dataset[appearance];
+        tint.media = tint.media.includes("max-width") ? "(max-width: 56rem)" : "";
+      }
+    }
+  } catch { /* Use system appearance when storage is unavailable. */ }
+  {{- if .entrance }}
+  try {
+    if (sessionStorage.getItem("entered")) document.documentElement.dataset.entered = "";
+    else sessionStorage.setItem("entered", "1");
+  } catch { /* Without storage the entrance simply plays again. */ }
+  {{- end }}
+</script>

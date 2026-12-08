@@ -1,17 +1,40 @@
 ---
 title: Bixing Wu
-description: Academic homepage of Bixing Wu, an undergraduate at Zhejiang University working on active visual perception, efficient video understanding, and multimodal learning.
+description: Academic homepage of Bixing Wu, an undergraduate student at Zhejiang University working on computer vision, with a focus on visual representation learning, video understanding, and active perception.
 params:
   profile:
     affiliation: Zhejiang University
-    role: Undergraduate researcher
+    role: Undergraduate Student
     email: bixing.wu.cs@gmail.com
     scholar: "https://scholar.google.com/citations?user=Hl4P2kYAAAAJ&hl=en"
     github: https://github.com/BixingWu
     portrait: assets/portrait.jpg
     portrait_alt: "My illustrated avatar: a figure facing the sea beneath an orange and blue sunset."
+    # cv: assets/cv.pdf        # adds a CV link after GitHub
+  # cover: plain               # the quiet cover: the portrait on the page itself, without the blue wall
   contribution_note: "* Equal contribution"
   publications:
+    - short_name: Ocula
+      title: "Ocula: Active Sparse Perception Makes Better Visual Encoders"
+      venue: arXiv 2026
+      authors:
+        - Bixing Wu*
+        - Chenghan Yang*
+        - Lihe Yang
+        - Yujia Zhang
+        - Xiaoyang Wu
+        - Hengshuang Zhao
+      figure: assets/ocula.webp
+      figure_width: 1461
+      figure_height: 777
+      figure_label: overview
+      figure_alt: Ocula's gaze over a show-jumping video. Starting at the center, it follows the rider across three frames and predicts where to look next, sampling densely around each fixation and sparsely elsewhere.
+      summary: Ocula is a visual encoder that uses its own sparse observations to choose where to look next, keeping fine detail near a learned gaze and coarse coverage of the whole frame under a fixed patch budget.
+      project: https://ocula-asp.github.io/
+      url: https://arxiv.org/abs/2612.02359
+      pdf: https://arxiv.org/pdf/2612.02359
+      code: https://github.com/hku-sail/Ocula
+      bibtex: assets/ocula.bib
     - short_name: AHA
       title: Asymmetric Hierarchical Anchoring for Robust Audio-Visual Cross-Modal Generalization
       venue: NeurIPS 2026
@@ -77,4 +100,4 @@ params:
       detail: Advisor · Prof. Gopala Anumanchipalli
 ---
 
-I work on active visual perception, efficient video understanding, and multimodal learning. My recent projects explore how sound can guide visual representations and how models recognize speech sounds.
+I work on computer vision, focusing on visual representation learning and video understanding. Currently, I am exploring active perception—how models selectively observe dynamic scenes under sparse budgets.

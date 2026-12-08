@@ -1,9 +1,9 @@
 {{ define "main" }}
-<main id="main" class="directory-width directory-main" tabindex="-1">
-  <h1>{{ .Title }}</h1>
-  <p>Open the private link shared by the presenter to view a slide deck.</p>
+<main id="main" class="wrap directory-main" tabindex="-1">
+  <h1 class="page-title">{{ .Title }}</h1>
+  <p class="directory-lead">Open the private link shared by the presenter to view a slide deck.</p>
   {{ with site.GetPage "/GroupMeeting" }}
-    <a class="meeting-browse" href="{{ .RelPermalink }}">Browse group meetings<svg class="icon" aria-hidden="true"><use href="#forward"/></svg></a>
+    <p class="directory-note"><a class="meeting-browse" href="{{ .RelPermalink }}">Browse group meetings<svg class="icon" aria-hidden="true"><use href="#forward"/></svg></a></p>
   {{ end }}
 </main>
 {{ end }}

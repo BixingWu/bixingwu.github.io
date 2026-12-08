@@ -1,11 +1,13 @@
 body.mn-host { color-scheme: light; color: #171717; background: #fff; }
+/* The open deck keeps the faces, accent and selection it was drawn with. Its page is not restyled from here. */
+body.mn-host { --blue: #315d78; font-family: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; -moz-osx-font-smoothing: auto; text-rendering: auto; }
+body.mn-host ::selection { color: #102d3e; background: #c3dfe9; }
+body.mn-host nav { isolation: isolate; }
+body.mn-host a { text-underline-offset: .22em; }
+.gate-dialog { font-family: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.gate-dialog h2 { font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 575; letter-spacing: -.02em; }
 body.mn-host .meeting-bar, .meeting-access:has(#gate-heading[hidden]) .meeting-bar { display: none; }
-.meeting-bar #theme-toggle { margin: 0; background: transparent; }
-.meeting-bar #theme-toggle:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 [hidden] { display: none !important; }
-.gate-card { width: min(calc(100% - 2 * var(--edge)), 25rem); margin-inline: auto; padding-block: clamp(2.6rem, 15svh, 8.5rem) 2rem; }
-.gate-card h1 { margin: 0 0 clamp(1.45rem, 4vw, 2.2rem); font-size: clamp(2.6rem, 6vw, 3.5rem); line-height: 1.07; letter-spacing: -.045em; overflow-wrap: anywhere; }
-.gate-card p, noscript { color: var(--quiet); }
 form { display: grid; gap: .55rem; }
 label { font-size: .9rem; font-weight: 550; }
 input, button { font: inherit; min-height: 2.85rem; padding: .65rem .85rem; border-radius: .45rem; }
@@ -13,24 +15,138 @@ input { width: 100%; border: 1px solid #a6a9ad; background: #fff; color: inherit
 button { margin-top: .2rem; border: none; background: #1c4587; color: #fff; font-weight: 600; cursor: pointer; }
 button:disabled { opacity: .65; cursor: wait; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
-#access-key { border-color: color-mix(in srgb, var(--quiet) 68%, var(--page)); background: var(--page); color: var(--ink); border-radius: .65rem; }
-#access-key::placeholder { color: var(--quiet); opacity: .86; }
-#access-key:focus-visible { border-color: var(--blue); outline-offset: 2px; }
-.gate-message { min-height: 2.9em; font-size: .88rem; }
-#access-help, #unlock-status, .gate-card noscript { font-size: .88rem; line-height: 1.45; }
-#unlock-slides { margin: 0; border-radius: .65rem; background: var(--blue); color: var(--page); }
-#unlock-slides:hover:enabled { background: color-mix(in srgb, var(--blue) 80%, var(--ink)); }
-#unlock-status:not(:empty) + #access-help { display: none; }
-#access-key[aria-invalid="true"] { border-color: var(--sun); }
-#gate-heading:has([aria-invalid="true"]) #unlock-status { color: var(--sun); }
 #slide-viewer { display: block; width: 100vw; height: 100dvh; border: 0; }
+/* While the decrypted deck loads it already has its full size, under the sheet that reports progress. */
+#slide-viewer.is-loading { position: fixed; inset: 0; opacity: 0; pointer-events: none; }
+
+/* A locked page is one more sheet of the directory it is entered from: the same bar, the name where the title
+   stands, what it is on the left axis, and under a full rule a single line to write the code on. */
+.meeting-access #theme-toggle { min-height: 0; margin-block: 0; border-radius: 0; }
+/* The sheet keeps its own colours and faces while it clears off a page that is set differently. */
+.gate-sheet, .meeting-access .page-bar { --blue: var(--ink-blue); color-scheme: light dark; color: var(--ink); background: var(--page); font-family: var(--text-face); -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+:root[data-theme="dark"] :is(.gate-sheet, .meeting-access .page-bar) { color-scheme: dark; }
+:root[data-theme="light"] :is(.gate-sheet, .meeting-access .page-bar) { color-scheme: light; }
+.gate-sheet :focus-visible, .meeting-access .page-bar :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+/* The name is carried here from its entry in the directory. Its box is given the entry's proportions, so the two
+   settings of the name stay the same size on the way. */
+#gate-title { width: fit-content; max-width: 100%; margin-block: -.07em; padding-block: .07em; overflow-wrap: anywhere; text-wrap: balance; view-transition-class: entry-name; }
+.gate-intro { display: grid; grid-template-columns: var(--plate-width) minmax(0, 1fr); align-items: baseline; margin-top: clamp(1.3rem, 2.6vw, 2rem); }
+/* The introduction keeps the two lines the directory's has, so the rule under it stands where it stood there. */
+.gate-intro .directory-lead { min-height: 2lh; margin: 0 0 0 var(--column-gap); text-wrap: balance; }
+.gate-kind { color: var(--quiet); font-size: .875rem; }
+.gate-kind .icon { width: .95rem; height: .95rem; margin-right: .5rem; vertical-align: -.13em; overflow: visible; }
+/* One row of the directory, waiting for its entry: what is asked on the left, the line to write it on, and the way in. */
+#unlock-form { --row-air: clamp(1.25rem, 2.2vw, 1.6rem); --code-size: clamp(1.5rem, 2.4vw, 2.05rem); position: relative; grid-template-columns: var(--plate-width) minmax(0, 1fr) auto; grid-template-rows: auto 1px auto; gap: 0; align-items: center; margin-top: clamp(2.3rem, 4.8vw, 3.8rem); }
+#unlock-form::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 1px; background: var(--ink); transform-origin: left; view-transition-name: sheet-rule; }
+/* The rule that closes the row is the line the code is written on. It darkens under the cursor and fills as the page opens. */
+#unlock-form::after { content: ""; grid-area: 2 / 1 / auto / -1; align-self: stretch; background: var(--rule); }
+#unlock-form:has(#access-key:focus)::after { background: var(--ink); }
+.gate-label { grid-area: 1 / 1; position: relative; top: .16rem; color: var(--quiet); font-size: .875rem; font-weight: 400; }
+.code-field { grid-area: 1 / 2; display: flex; align-items: center; min-width: 0; margin-left: var(--column-gap); }
+#access-key { flex: 1; width: auto; min-width: 0; height: calc(2 * var(--row-air) + 1.12 * var(--code-size)); min-height: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; color: var(--ink); caret-color: var(--blue); font: 400 var(--code-size)/1.12 var(--serif-face); letter-spacing: -.008em; }
+/* What a code looks like, as a specimen on the line. */
+#access-key::placeholder { color: color-mix(in srgb, var(--ink) 26%, transparent); font-style: italic; opacity: 1; }
+/* Masked, the code is a row of points; they are set smaller and apart. */
+#access-key[type="password"]:not(:placeholder-shown) { font-size: calc(.62 * var(--code-size)); letter-spacing: .16em; }
+/* Shown on request only: a code on a projector is a code shared with the room. */
+#access-key[type="text"]:not(:placeholder-shown) { font: 400 calc(.66 * var(--code-size))/1.12 var(--mono-face); letter-spacing: .04em; }
+#toggle-code { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; min-height: 0; margin: 0; padding: 0; border-radius: 0; background: transparent; color: var(--quiet); }
+#toggle-code:is(:hover, [aria-pressed="true"]) { color: var(--ink); }
+#toggle-code:focus-visible { outline-offset: -6px; }
+/* Nothing to show yet, nothing to show it with. */
+.code-field:has(#access-key:placeholder-shown) #toggle-code { visibility: hidden; }
+/* The way in reads as the arrow that closes a directory entry. It takes the colour once there is something to open. */
+#unlock-slides { grid-area: 1 / 3; justify-self: end; position: relative; top: .1rem; display: inline-flex; align-items: center; gap: clamp(.7rem, 1.4vw, 1.1rem); min-height: 2.75rem; margin: 0 0 0 1.25rem; padding: 0; border-radius: 0; background: transparent; color: var(--blue); font-size: .875rem; font-weight: 600; white-space: nowrap; }
+#unlock-slides:disabled { opacity: .55; }
+#unlock-form:has(#access-key:placeholder-shown) #unlock-slides { color: var(--ink); font-weight: 500; }
+.gate-progress { grid-area: 2 / 1 / auto / -1; align-self: end; position: relative; z-index: 2; height: 2px; margin: 0; overflow: hidden; }
+.gate-progress span { display: block; width: calc(var(--p, 0) * 100%); height: 100%; background: var(--blue); }
+.gate-progress[data-mode="busy"] span { width: 100%; opacity: .55; }
+.gate-message { grid-area: 3 / 2; align-self: start; min-height: 3em; margin: .95rem 0 0 var(--column-gap); color: var(--quiet); font-size: .8125rem; line-height: 1.5; }
+.gate-message p { color: inherit; }
+#unlock-status:not(:empty) + #access-help { display: none; }
+#unlock-form:has(#access-key[aria-invalid="true"])::after { background: var(--sun); }
+#unlock-form:has([aria-invalid="true"]) #unlock-status { color: var(--sun); }
+.gate-remember { grid-area: 3 / 3; align-self: start; justify-self: end; display: flex; align-items: center; gap: .55rem; min-height: 1.5em; margin: .95rem 0 0 1.5rem; color: var(--quiet); font-size: .8125rem; line-height: 1.5; font-weight: 400; white-space: nowrap; cursor: pointer; }
+#remember-code { -webkit-appearance: none; appearance: none; flex: none; display: grid; width: 1rem; height: 1rem; min-height: 0; margin: 0; padding: 0; border: 1px solid var(--rule-strong); border-radius: 0; background: transparent; color: var(--ink); cursor: pointer; }
+#remember-code::before { content: ""; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.6 6.3 2.3 2.3 4.5-5'/%3E%3C/svg%3E") center / .8rem no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.6 6.3 2.3 2.3 4.5-5'/%3E%3C/svg%3E") center / .8rem no-repeat; opacity: 0; }
+#remember-code:checked { border-color: color-mix(in srgb, var(--ink) 62%, transparent); }
+#remember-code:checked::before { opacity: 1; }
+.gate-sheet noscript { display: block; margin: 1.15rem 0 0 calc(var(--plate-width) + var(--column-gap)); color: var(--quiet); font-size: .8125rem; line-height: 1.5; }
+/* Opening by itself, from a saved code or a share link: the name, what it is, and one line of status under a rule that fills. */
+#slides-gate[data-state="opening"] :is(.gate-label, .code-field, #unlock-slides, .gate-remember, #access-help) { display: none; }
+#slides-gate[data-state="opening"] .directory-lead { visibility: hidden; opacity: 0; }
+#slides-gate[data-state="opening"] #unlock-form::after { content: none; }
+#slides-gate[data-state="opening"] .gate-progress { grid-row: 1; align-self: start; }
+@media (max-width: 52rem) {
+  /* On a narrower sheet remembering moves under the note, so the last column is only as wide as the way in. */
+  .gate-message { grid-column: 2 / -1; min-height: 0; }
+  .gate-remember { grid-area: 4 / 2 / auto / -1; justify-self: start; margin: .5rem 0 0 var(--column-gap); }
+}
+@media (max-width: 36rem) {
+  .gate-intro { grid-template-columns: minmax(0, 1fr); row-gap: .7rem; }
+  .gate-intro .directory-lead { min-height: 0; margin-left: 0; }
+  /* What is asked takes the first line and the code the second; remembering and the way in share the last. */
+  #unlock-form { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 1px auto auto; }
+  .gate-label { grid-area: 1 / 1 / auto / -1; top: 0; padding-top: 1.1rem; }
+  .code-field { grid-area: 2 / 1 / auto / -1; margin-left: 0; }
+  #access-key { height: calc(1.5 * var(--row-air) + 1.12 * var(--code-size)); }
+  #toggle-code { margin-right: -.75rem; }
+  #unlock-form::after, .gate-progress { grid-row: 3; }
+  .gate-message { grid-area: 4 / 1 / auto / -1; min-height: 3em; margin-left: 0; }
+  /* Where the two no longer fit on one line, the offer to remember folds onto a second; the way in keeps its place. */
+  .gate-remember { grid-area: 5 / 1 / auto / auto; justify-self: start; align-self: center; align-items: start; margin: 0; padding-block: .4rem; white-space: normal; text-wrap: balance; }
+  #remember-code { margin-top: .11rem; }
+  #unlock-slides { grid-area: 5 / 2; top: 0; margin-left: .6rem; }
+  #slides-gate[data-state="opening"] .gate-progress { grid-row: 1; }
+  .gate-sheet noscript { margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gate-progress span { transition: width .18s linear; }
+  .gate-progress[data-mode="busy"] span { width: 36%; opacity: 1; animation: gate-sweep 1.15s ease-in-out infinite; }
+  .code-field.is-wrong #access-key { animation: gate-nudge .34s ease-in-out; }
+  #slide-viewer.is-entering { animation: gate-reveal .42s ease-out; }
+  #unlock-form::after, #toggle-code, #unlock-slides, #remember-code, #remember-code::before { transition: background-color .25s var(--ease), border-color .2s var(--ease), color .2s var(--ease), opacity .2s var(--ease); }
+  #unlock-slides .icon { transition: translate .32s var(--expo); }
+  #unlock-slides:is(:hover, :focus-visible):enabled .icon { translate: .25rem 0; }
+  @keyframes gate-sweep { from { transform: translateX(-105%); } to { transform: translateX(280%); } }
+  @keyframes gate-nudge { 22% { transform: translateX(-5px); } 55% { transform: translateX(4px); } 82% { transform: translateX(-2px); } }
+  @keyframes gate-reveal { from { opacity: 0; } }
+
+  /* Arriving on its own, the sheet is set as the directory is: the rule draws out from the margin and the line settles under it.
+     Arriving from the directory the rule is already there; the name grows out of its entry and the rest settles after it. */
+  :root:not([data-arrived]) #unlock-form::before { animation: directory-rule 1.1s var(--expo) backwards; }
+  :root:not([data-arrived]) #unlock-form > *, :root:not([data-arrived]) #unlock-form::after { animation: directory-rise .8s var(--out) .1s backwards; }
+  :root[data-arrived] #slides-gate:not([data-state="open"]) :is(.gate-intro, #unlock-form > *) { animation: gate-settle .55s var(--out) .3s backwards; }
+  :root[data-arrived] #slides-gate:not([data-state="open"]) #unlock-form::after { animation: gate-settle .55s var(--out) .3s backwards; }
+  /* The name crosses where the introduction stands; that waits until it has passed. */
+  :root[data-arrived] #slides-gate:not([data-state="open"]) .gate-intro { animation-delay: .4s; }
+  @keyframes gate-settle { from { opacity: 0; translate: 0 .45rem; } }
+  /* Going in, the name waits a moment in its entry while the title before it fades, then crosses. */
+  ::view-transition-group(.entry-name) { animation-timing-function: cubic-bezier(.5,0,.14,1); }
+
+  /* Opened. The shackle gives, what was written lifts off the sheet, and the bare sheet clears off what it kept. */
+  .shackle { transform-box: view-box; transform-origin: 16px 10px; transition: transform .32s var(--out); }
+  #slides-gate[data-state="open"] .shackle { transform: rotate(26deg) translateY(-1px); }
+  /* What was asked for goes first. On a page that opened by itself it was never shown, and does not appear now. */
+  #slides-gate[data-state="open"] :is(.directory-lead, .gate-label, .code-field, #unlock-slides, .gate-message, .gate-remember), #slides-gate[data-state="open"] #unlock-form::after { opacity: 0; transition: opacity .2s var(--ease); }
+  .meeting-access #gate-heading[hidden] { display: block !important; position: fixed; inset: calc(var(--bar-height) + env(safe-area-inset-top)) 0 0; z-index: 5; overflow: hidden; pointer-events: none; animation: sheet-clear .5s cubic-bezier(.4,0,.2,1) .46s forwards; }
+  .meeting-access:has(#gate-heading[hidden]) .meeting-bar { display: block; position: fixed; inset: 0 0 auto; z-index: 6; pointer-events: none; animation: sheet-clear .5s cubic-bezier(.4,0,.2,1) .46s forwards; }
+  .meeting-access #gate-heading[hidden] > .wrap { animation: sheet-empty .3s var(--ease) .24s forwards; }
+  .meeting-access:has(#gate-heading[hidden]) .meeting-bar > .wrap { animation: sheet-fade .3s var(--ease) .24s forwards; }
+  @keyframes sheet-empty { to { opacity: 0; translate: 0 -.55rem; } }
+  @keyframes sheet-fade { to { opacity: 0; } }
+  @keyframes sheet-clear { to { opacity: 0; visibility: hidden; } }
+}
+
+/* Leaving an open page, nothing is carried: its name is not on screen. */
+:root[data-leaving] #gate-title { view-transition-name: none !important; }
 
 #slide-footer { display: none; }
 body.mn-host #slide-footer {
   --footer-edge: clamp(.7rem, 2.8vw, 3.8rem);
   display: grid;
-  grid-template-areas: "notes share";
-  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   column-gap: .35rem;
   margin: 0;
@@ -39,16 +155,19 @@ body.mn-host #slide-footer {
   color: #171717;
   background: #fff;
 }
+body.mn-host #slide-footer {
+  grid-template-areas: "notes screen share lock";
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
 body.mn-host #slide-footer[data-navigation] {
-  grid-template-areas: "previews notes pages share";
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "previews notes pages screen share lock";
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
 }
 #slide-footer .deck-tools:not([hidden]) { display: contents; }
 #slide-footer #toggle-previews { grid-area: previews; }
 #slide-footer .deck-pages { grid-area: pages; }
 #slide-footer #meeting-notes { grid-area: notes; padding: .25rem 0; border: 0; }
-#copy-share-link {
-  grid-area: share;
+.footer-tool {
   display: grid;
   place-items: center;
   inline-size: 2.75rem;
@@ -58,11 +177,16 @@ body.mn-host #slide-footer[data-navigation] {
   background: transparent;
   color: #1c4587;
 }
+#enter-fullscreen { grid-area: screen; color: #4a505a; }
+#copy-share-link { grid-area: share; }
+#lock-slides { grid-area: lock; color: #4a505a; }
 @media (hover: hover) {
-  #copy-share-link:hover { background: #eef3f9; }
+  .footer-tool:hover { background: #eef3f9; }
 }
-#copy-share-link:active { background: #e0eaf5; }
-#copy-share-link:focus-visible { outline-offset: -2px; }
+.footer-tool:active { background: #e0eaf5; }
+.footer-tool:focus-visible { outline-offset: -2px; }
+/* The deck alone on the screen. The page behind it stays white. */
+#slide-viewer:fullscreen { width: 100vw; height: 100vh; background: #fff; }
 #copy-share-link .link-check, #slide-footer:has(#share-link-status:not(:empty)) .link-chain { display: none; }
 #slide-footer:has(#share-link-status:not(:empty)) .link-check { display: inline; }
 #share-link-label, #share-link-status {
@@ -74,7 +198,7 @@ body.mn-host #slide-footer[data-navigation] {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-#share-link-dialog {
+.gate-dialog {
   width: min(27rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   margin: auto;
@@ -85,19 +209,20 @@ body.mn-host #slide-footer[data-navigation] {
   background: #fff;
   box-shadow: 0 .7rem 2.4rem rgb(16 33 56 / 15%);
 }
-#share-link-dialog::backdrop { background: rgb(22 29 39 / 32%); }
-#share-link-dialog h2 { margin: 0; font-size: 1.25rem; line-height: 1.25; }
-#share-link-help { margin: .55rem 0 .95rem; font-size: .95rem; line-height: 1.45; }
+.gate-dialog::backdrop { background: rgb(22 29 39 / 32%); }
+.gate-dialog h2 { margin: 0; font-size: 1.25rem; line-height: 1.25; }
+.gate-dialog p { margin: .55rem 0 .95rem; color: #4a505a; font-size: .95rem; line-height: 1.45; }
 #share-link-value { font-size: 1rem; }
-#share-link-dialog form { margin: .75rem 0 0; justify-content: end; }
-#close-share-link { min-width: 5rem; }
+.gate-dialog form { display: flex; gap: .6rem; margin: .75rem 0 0; justify-content: end; }
+.gate-dialog button { min-width: 5rem; margin: 0; }
+.gate-dialog button.quiet { background: #eef1f5; color: #1c4587; }
 @media (max-width: 38rem) {
   body.mn-host #slide-footer[data-navigation] {
-    grid-template-areas: "previews . pages share" "notes notes notes notes";
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "previews . pages screen share lock" "notes notes notes notes notes notes";
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
   }
   #slide-footer[data-navigation] #meeting-notes { border-top: 1px solid #eef0f2; }
 }
 @media print {
-  body.mn-host #slide-footer, #share-link-dialog { display: none; }
+  body.mn-host #slide-footer, .gate-dialog { display: none; }
 }

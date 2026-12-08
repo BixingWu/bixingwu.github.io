@@ -2,6 +2,10 @@ const root = document.documentElement;
 const toggle = document.getElementById("theme-toggle");
 const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const tints = document.querySelectorAll('meta[name="theme-color"]');
+const narrow = window.matchMedia("(max-width: 56rem)");
+const cover = document.querySelector(".cover");
+let pinned = false;
 
 function currentTheme() {
   return root.dataset.theme || (systemTheme.matches ? "dark" : "light");
@@ -13,7 +17,20 @@ function updateToggle() {
   toggle.setAttribute("aria-label", label);
   toggle.title = label;
   toggle.querySelector("use").setAttribute("href", dark ? "#sun" : "#moon");
+  tintChrome();
 }
+
+// The browser's own chrome continues whatever is under it: the wall while a phone shows the cover, the page after.
+function tintChrome() {
+  const dark = currentTheme() === "dark";
+  const onWall = narrow.matches && !pinned && !cover.classList.contains("plain");
+  const colour = onWall ? (dark ? "#294368" : "#8ba8d0") : (dark ? "#0b0d13" : "#fbfaf7");
+  for (const tint of tints) {
+    tint.removeAttribute("media");
+    tint.content = colour;
+  }
+}
+narrow.addEventListener("change", tintChrome);
 
 function switchTheme() {
   root.dataset.theme = currentTheme() === "dark" ? "light" : "dark";
@@ -23,8 +40,10 @@ function switchTheme() {
 
 toggle.hidden = false;
 toggle.addEventListener("click", () => {
-  if (document.startViewTransition && !reducedMotion.matches) document.startViewTransition(switchTheme);
-  else switchTheme();
+  if (!document.startViewTransition || reducedMotion.matches) return switchTheme();
+  // The whole page changes as one picture; nothing is carried on its own.
+  root.dataset.switching = "";
+  document.startViewTransition(switchTheme).finished.finally(() => delete root.dataset.switching);
 });
 updateToggle();
 systemTheme.addEventListener("change", updateToggle);
@@ -33,7 +52,6 @@ const nav = document.querySelector("nav");
 const links = Array.from(nav.querySelectorAll("a"));
 const sections = links.map(link => document.querySelector(link.hash));
 const bar = document.querySelector(".site-bar");
-const cover = document.querySelector(".cover");
 let scheduled = false;
 let currentLink = links[0];
 let hoverLink = null;
@@ -51,7 +69,7 @@ function positionMarker(measure = false) {
   const track = nav.getBoundingClientRect();
   if (!track.width) return;
   const item = marker.getBoundingClientRect();
-  // Relative edges follow the mobile flex track as the header folds.
+  // Relative edges keep the rule in place while the track itself resizes.
   const left = (item.left - track.left) / track.width;
   const right = (track.right - item.right) / track.width;
   let direction = left < markerLeft ? "back" : "forward";
@@ -78,15 +96,37 @@ if ("ResizeObserver" in window) {
   document.fonts?.addEventListener("loadingdone", alignMarker);
 }
 
+// The bar scrolls away with the cover. Once the cover has passed it comes back pinned, with the name in it.
+function pinBar() {
+  const past = cover.getBoundingClientRect().bottom <= bar.offsetHeight + 1;
+  if (past === pinned) return;
+  const settled = bar.hasAttribute("data-settled");
+  pinned = past;
+  tintChrome();
+  if (past) {
+    bar.removeAttribute("data-leaving");
+    // A page that loads part-way down already has its bar.
+    bar.setAttribute("data-pinned", settled ? "" : "instant");
+  } else if (!settled || reducedMotion.matches) {
+    bar.removeAttribute("data-pinned");
+  } else {
+    bar.setAttribute("data-leaving", "");
+  }
+}
+bar.addEventListener("animationend", event => {
+  if (event.animationName !== "bar-out" || pinned) return;
+  bar.removeAttribute("data-pinned");
+  bar.removeAttribute("data-leaving");
+});
+window.addEventListener("load", () => requestAnimationFrame(() => bar.setAttribute("data-settled", "")));
+
 function anchorInset(section) {
   return parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
 }
 
 function updateNavigation() {
   const scroll = Math.max(0, window.scrollY);
-  const progress = Math.min(1, scroll / 235);
-  const fold = reducedMotion.matches ? Number(scroll > 0) : progress * progress * (3 - 2 * progress);
-  const drift = reducedMotion.matches ? 0 : Math.min(1, scroll / cover.offsetHeight);
+  pinBar();
   const threshold = bar.offsetHeight + 24;
   const limit = Math.max(0, root.scrollHeight - innerHeight);
   const atEnd = scroll > 0 && Math.ceil(scroll) >= limit - 2;
@@ -119,8 +159,6 @@ function updateNavigation() {
     currentLink.setAttribute("aria-current", "location");
   }
   positionMarker();
-  bar.style.setProperty("--fold", fold.toFixed(3));
-  cover.style.setProperty("--drift", drift.toFixed(3));
   scheduled = false;
 }
 
@@ -175,6 +213,25 @@ nav.addEventListener("focusin", () => positionMarker());
 nav.addEventListener("focusout", scheduleNavigation);
 reducedMotion.addEventListener("change", scheduleNavigation);
 followHash();
+
+// Reveal entries once as they scroll into view. Anything already on screen stays put.
+if ("IntersectionObserver" in window && !reducedMotion.matches) {
+  const revealer = new IntersectionObserver(entries => {
+    const arriving = entries.filter(entry => entry.isIntersecting)
+      .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    arriving.forEach((entry, index) => {
+      // Entries that arrive together follow one another by a beat.
+      entry.target.style.setProperty("--delay", `${Math.min(index, 3) * 70}ms`);
+      entry.target.classList.add("is-visible");
+      revealer.unobserve(entry.target);
+    });
+  }, { rootMargin: "0px 0px -6% 0px", threshold: 0.08 });
+  for (const element of document.querySelectorAll(".works > h2, .paper, .contribution, .experience > h2, .placement")) {
+    if (element.getBoundingClientRect().top < innerHeight * 0.94) continue;
+    element.classList.add("reveal");
+    revealer.observe(element);
+  }
+}
 
 const dialog = document.getElementById("figure-dialog");
 if (dialog && typeof dialog.showModal === "function") {
@@ -274,7 +331,8 @@ if (dialog && typeof dialog.showModal === "function") {
       image.alt = thumbnail.alt;
       original.href = link.href;
       source.href = link.dataset.source;
-      title.textContent = link.dataset.paper + " pipeline";
+      source.textContent = link.dataset.sourceLabel || "View in paper";
+      title.textContent = link.dataset.label || link.dataset.paper;
       link.focus({ preventScroll: true });
       dialog.showModal();
       close.focus({ preventScroll: true });

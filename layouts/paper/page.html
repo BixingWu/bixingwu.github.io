@@ -22,9 +22,9 @@
     {{- $titles.Set .id .title -}}
   {{- end -}}
 {{- end -}}
-<main id="main" class="reader-width" tabindex="-1">
+<main id="main" class="wrap" tabindex="-1">
   <header class="paper-lead">
-    <p class="paper-eyebrow"><span>{{ $paper.venue }}</span><span>{{ $paper.short_name }}</span></p>
+    <p class="venue{{ if findRE `(?i)arxiv|preprint|under review` $paper.venue }} preprint{{ end }}">{{ $paper.venue }}</p>
     <h1>{{ partial "paper-title.html" $paper.title }}</h1>
     <p class="paper-byline">
       {{- range $i, $author := $paper.authors -}}
@@ -63,7 +63,7 @@
       <figure class="overview-figure">
         {{ with $paper.image }}
         {{ $small := .Resize "800x webp q88" }}{{ $large := .Resize "1440x webp q90" }}
-        <a href="{{ $paper.figure | relURL }}" data-figure-zoom aria-label="Enlarge {{ $paper.short_name }} method overview"><img src="{{ $small.RelPermalink }}" srcset="{{ $small.RelPermalink }} {{ $small.Width }}w, {{ $large.RelPermalink }} {{ $large.Width }}w" sizes="(max-width: 54rem) 94vw, 46rem" width="{{ .Width }}" height="{{ .Height }}" alt="{{ $paper.figure_alt }}"></a>
+        <a href="{{ $paper.figure | relURL }}" data-figure-zoom aria-label="Enlarge {{ $paper.short_name }} method overview"><img {{ printf `style="view-transition-name: figure-%s"` ($paper.short_name | urlize) | safeHTMLAttr }} src="{{ $small.RelPermalink }}" srcset="{{ $small.RelPermalink }} {{ $small.Width }}w, {{ $large.RelPermalink }} {{ $large.Width }}w" sizes="(max-width: 54rem) 92vw, 46rem" width="{{ .Width }}" height="{{ .Height }}" fetchpriority="high" alt="{{ $paper.figure_alt }}"></a>
         {{ end }}
         <figcaption><span>{{ $paper.short_name }} method overview</span>{{ with .Params.overview_id }}<a href="#{{ . }}">View in context</a>{{ end }}</figcaption>
       </figure>

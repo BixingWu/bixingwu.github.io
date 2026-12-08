@@ -11,12 +11,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <script>
-    try {
-      const theme = localStorage.getItem("appearance");
-      if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
-    } catch { /* Use the system theme. */ }
-  </script>
+  {{ partial "appearance.html" dict }}
   <title>{{ $title }} · {{ site.Title }}</title>
   <meta name="description" content="{{ .Description }}">
   <link rel="canonical" href="{{ .Permalink }}">
@@ -32,6 +27,7 @@
   {{ with .reader_pdf }}<meta name="citation_pdf_url" content="{{ . | absURL }}">{{ end }}
   {{ end }}
   <link rel="icon" href="{{ "assets/icon.png" | relURL }}" type="image/png">
+  {{ partial "fonts.html" . }}
   {{ with resources.Get "style.css" | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
   {{ with resources.Get "assets/paper-reader.css" | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
   {{ if .IsPage }}{{ with resources.Get "assets/paper-content.css" }}<link rel="stylesheet" href="{{ (. | fingerprint).RelPermalink }}">{{ end }}{{ end }}
@@ -42,11 +38,13 @@
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 15.1A8.6 8.6 0 0 1 8.9 3.5a8.7 8.7 0 1 0 11.6 11.6z"/></symbol>
     <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="forward" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="outward" viewBox="0 0 24 24"><path d="M6.5 17.5 17.5 6.5M8.5 6.5h9v9"/></symbol>
   </svg>
-  <header class="reader-bar">
-    <div class="reader-width reader-bar-inner">
-      <div class="reader-path">
-        <a class="reader-home" href="{{ site.Home.RelPermalink }}">{{ site.Title }}</a>
+  <header class="page-bar">
+    <div class="wrap">
+      <div class="crumbs">
+        <a class="home-link" href="{{ site.Home.RelPermalink }}">{{ site.Title }}</a>
         <span aria-hidden="true">/</span>
         <a href="{{ (site.GetPage "/paper").RelPermalink }}"{{ if .IsSection }} aria-current="page"{{ end }}>Papers</a>
         {{ if .IsPage }}<span aria-hidden="true">/</span><span aria-current="page">{{ $paper.short_name }}</span>{{ end }}
