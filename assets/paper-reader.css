@@ -1,5 +1,6 @@
-/* Reading pages. The contents hang on the left axis; the paper is set on the right, in Newsreader. */
-.reader { --reading-width: 46rem; line-height: 1.58; }
+/* Reading pages. The contents hang lightly in the left margin; the paper owns the page, in Newsreader. */
+.reader { --reading-width: 48rem; line-height: 1.58; }
+.reader-single { --measure: clamp(56rem, 74vw, 62.5rem); --span: min(var(--measure), calc(100% - 2 * var(--edge))); }
 .paper-lead { padding-block: clamp(2.6rem, 5.4vw, 4.6rem) clamp(1.7rem, 3.2vw, 2.5rem); }
 .paper-lead h1 { max-width: 21em; margin: .7rem 0 clamp(1.3rem, 2.4vw, 1.9rem); color: var(--ink); font: 400 clamp(2.15rem, 4.3vw, 3.75rem)/1.06 var(--serif-face); letter-spacing: -.021em; text-wrap: balance; }
 .paper-lead h1 span { white-space: nowrap; }
@@ -18,16 +19,16 @@
 .reader button[hidden] { display: none; }
 .cite-tools button, .zoom-tools button { background: none; border: 0; padding: 0; }
 
-.reader-layout { display: grid; grid-template-columns: minmax(11.5rem, 1fr) minmax(0, var(--reading-width)); grid-template-areas: "contents article"; column-gap: var(--column-gap); align-items: start; border-top: 1px solid var(--ink); padding-top: clamp(1.5rem, 2.8vw, 2.2rem); }
-.reader-aside { grid-area: contents; position: sticky; top: 1.25rem; min-width: 0; max-width: 16.5rem; }
-#paper-contents summary { display: list-item; padding: 0 0 .7rem; color: var(--ink); font-size: .8125rem; font-weight: 600; cursor: pointer; }
+.reader-layout { display: grid; grid-template-columns: clamp(10rem, 14.5vw, 11.75rem) minmax(0, 1fr); grid-template-areas: "contents article"; column-gap: clamp(2rem, 3.4vw, 3rem); align-items: start; border-top: 1px solid var(--ink); padding-top: clamp(1.5rem, 2.8vw, 2.2rem); }
+.reader-aside { grid-area: contents; position: sticky; top: 1.25rem; min-width: 0; }
+#paper-contents summary { display: list-item; padding: 0 0 .55rem; color: var(--quiet); font-size: .8125rem; font-weight: 500; cursor: pointer; }
 #paper-contents summary::marker { font-size: .7em; color: var(--faint); }
 /* A hairline runs down the list; the section being read is marked on it in blue. */
 #paper-contents ol { list-style: none; max-height: calc(100dvh - 5.8rem); overflow: auto; scrollbar-width: thin; margin: 0; padding: 0 .25rem .6rem 0; box-shadow: inset 1px 0 0 var(--rule); }
 #paper-contents ul { list-style: none; margin: 0; padding: 0; }
-#paper-contents li a, #paper-contents .contents-appendices summary { display: block; padding: .27rem 0 .27rem .95rem; border-left: 1.5px solid transparent; color: var(--quiet); font-size: .8125rem; font-weight: 400; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+#paper-contents li a, #paper-contents .contents-appendices summary { display: block; padding: .24rem 0 .24rem .8rem; border-left: 1.5px solid transparent; color: var(--quiet); font-size: .8125rem; font-weight: 400; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
 #paper-contents .contents-appendices summary { display: list-item; list-style-position: inside; }
-#paper-contents .contents-appendices li a { padding-left: 1.85rem; }
+#paper-contents .contents-appendices li a { padding-left: 1.65rem; }
 #paper-contents li a:is(:hover, :focus-visible) { color: var(--ink); text-decoration: none; }
 #paper-contents li a[aria-current="location"] { border-left-color: var(--blue); color: var(--ink); }
 #paper-contents .contents-appendices:has(a[aria-current="location"]) > summary { color: var(--ink); }
