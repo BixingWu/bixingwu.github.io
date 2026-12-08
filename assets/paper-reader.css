@@ -21,7 +21,7 @@
 
 .reader-layout { display: grid; grid-template-columns: clamp(10rem, 14.5vw, 11.75rem) minmax(0, 1fr); grid-template-areas: "contents article"; column-gap: clamp(2rem, 3.4vw, 3rem); align-items: start; border-top: 1px solid var(--ink); padding-top: clamp(1.5rem, 2.8vw, 2.2rem); }
 .reader-aside { grid-area: contents; position: sticky; top: 1.25rem; min-width: 0; }
-#paper-contents summary { display: list-item; padding: 0 0 .55rem; color: var(--quiet); font-size: .8125rem; font-weight: 500; cursor: pointer; }
+#paper-contents summary { display: list-item; list-style-position: inside; padding: 0 0 .55rem; color: var(--quiet); font-size: .8125rem; font-weight: 500; cursor: pointer; }
 #paper-contents summary::marker { font-size: .7em; color: var(--faint); }
 /* A hairline runs down the list; the section being read is marked on it in blue. */
 #paper-contents ol { list-style: none; max-height: calc(100dvh - 5.8rem); overflow: auto; scrollbar-width: thin; margin: 0; padding: 0 .25rem .6rem 0; box-shadow: inset 1px 0 0 var(--rule); }
@@ -63,8 +63,8 @@
 :root:has(#reader-figure[open]) { overflow: hidden; }
 .zoom-tools { position: sticky; inset-block-start: -.6rem; z-index: 1; margin-bottom: .35rem; background: var(--page); }
 .zoom-tools > a { margin-inline-start: auto; }
-#reader-figure-stage { overflow: auto; overscroll-behavior: contain; max-height: 65dvh; background: #fff; }
-#reader-figure img { display: block; width: auto; max-width: 100%; height: auto; max-height: 65dvh; margin-inline: auto; }
+#reader-figure-stage { overflow: auto; overscroll-behavior: contain; max-height: 65dvh; padding: clamp(.4rem, 1.2vw, .85rem); background: var(--figure-paper); isolation: isolate; }
+#reader-figure img { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(65dvh - 1.7rem); margin-inline: auto; mix-blend-mode: multiply; }
 #reader-figure-stage[data-enlarged] img { max-width: none; max-height: none; }
 #reader-figure [data-figure-caption] { font-size: .8125rem; color: var(--quiet); margin: .75rem 0 0; }
 
@@ -114,6 +114,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(.reader-resources a, .cite-tools > *, .zoom-tools > *, #paper-contents li a, .overview-figure figcaption a, .reader-footer a) { transition: color .2s var(--ease), text-decoration-color .2s var(--ease), border-color .2s var(--ease); }
+  :is(.overview-figure > a, .paper-body figure > a[data-figure-zoom]) { transition: box-shadow .25s var(--ease); }
 }
 @media print {
   .page-bar, .reader-aside, .paragraph-link, .cite-tools, .reader-footer, #reader-figure { display: none !important; }

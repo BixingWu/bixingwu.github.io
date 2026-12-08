@@ -101,4 +101,4 @@ params:
       detail: Advisor · Prof. Gopala Anumanchipalli
 ---
 
-I work on computer vision, focusing on visual representation learning and video understanding. Currently, I am exploring active perception—how models selectively observe dynamic scenes under sparse budgets.
+I work on computer vision, focusing on visual representation learning and video understanding. Currently, I am exploring active perception&#8288;—how models selectively observe dynamic scenes under sparse budgets.

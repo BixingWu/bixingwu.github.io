@@ -45,9 +45,10 @@
 .paper-body .ltx_item > .ltx_tag_item { position: absolute; inset-inline-end: calc(100% + .4em); color: var(--quiet); white-space: nowrap; }
 .paper-body .ltx_quote { margin: 1rem 0; border-inline-start: 2px solid var(--rule); padding-inline-start: 1rem; }
 
-.paper-body figure { margin: 1.65rem 0; min-width: 0; }
-.paper-body .ltx_graphics { display: block; width: 100%; max-width: 100%; height: auto; margin-inline: auto; background: white; }
-.paper-body figure > a[data-figure-zoom] { display: block; cursor: zoom-in; }
+.paper-body figure { margin: 1.85rem 0; min-width: 0; }
+.paper-body .ltx_graphics { display: block; width: 100%; max-width: 100%; height: auto; margin-inline: auto; background: transparent; mix-blend-mode: multiply; }
+.paper-body figure > a[data-figure-zoom] { display: block; padding: clamp(.45rem, 1.3vw, .85rem); background: var(--figure-paper); box-shadow: 0 0 0 1px var(--rule); cursor: zoom-in; isolation: isolate; }
+.paper-body figure > a[data-figure-zoom]:is(:hover, :focus-visible) { box-shadow: 0 0 0 1px var(--rule-strong); }
 .paper-body .ltx_caption { max-inline-size: 82ch; color: var(--quiet); font-family: var(--text-face); font-size: .875rem; line-height: 1.53; text-align: start; }
 .paper-body .ltx_caption:not(:first-child) { margin-block-start: .65rem; }
 .paper-body .ltx_caption:not(:last-child) { margin-block-end: .6rem; }
@@ -75,8 +76,9 @@
 :where(.ltx_table .ltx_tabular:has(tr > :nth-child(5)) tbody tr:has(> th.ltx_th_row:first-child:not([rowspan], [colspan]))) > :is(th, td) {
   border-block-end: 1px solid color-mix(in srgb, var(--rule) 65%, transparent);
 }
-.paper-body .ltx_tabular .ltx_align_center { text-align: center; }
-.paper-body .ltx_tabular .ltx_align_right { text-align: end; }
+.paper-body :is(.ltx_tabular, .ltx_eqn_table) .ltx_align_left { text-align: start; }
+.paper-body :is(.ltx_tabular, .ltx_eqn_table) .ltx_align_center { text-align: center; }
+.paper-body :is(.ltx_tabular, .ltx_eqn_table) .ltx_align_right { text-align: end; }
 .paper-body math { font-family: "STIX Two Math", "Cambria Math", math; }
 .paper-body .ltx_eqn_table { width: max-content; min-width: 100%; margin: .7rem 0; border-collapse: collapse; }
 .paper-body .ltx_eqn_cell { padding: .15em 0; text-align: center; vertical-align: middle; }

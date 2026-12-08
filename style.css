@@ -108,8 +108,8 @@ nav:not([data-marker]) a[aria-current]::after { left: var(--link-pad); right: va
 .portrait { display: block; width: 100%; height: auto; }
 .cover-text { align-self: center; padding-block: calc(var(--bar-height) + var(--air) - .6rem) var(--air); }
 .cover h1 { font: 400 clamp(3.7rem, 8.1vw, 7.25rem)/.94 var(--serif-face); letter-spacing: -.024em; }
-/* The descender needs room inside the mask that the entrance uses. */
-.cover h1 { overflow: hidden; padding-bottom: .22em; margin-bottom: -.22em; }
+/* Both the i-dots above cap height and the descender below baseline need room inside the entrance mask. */
+.cover h1 { overflow: hidden; padding: .15em .04em .22em; margin: -.15em -.04em -.22em; }
 .cover h1 > span { display: block; }
 .role { margin-top: clamp(.85rem, 1.3vw, 1.1rem); font-size: .9375rem; line-height: 1.45; letter-spacing: .004em; color: var(--quiet); }
 .role span { display: inline-block; max-width: 100%; }
@@ -305,7 +305,7 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
   :root:not([data-entered]) .profile-links { animation-delay: .54s; }
   @keyframes draw-wall { from { scale: 1 0; } }
   @keyframes hang { from { opacity: 0; translate: 0 -.75rem; } }
-  @keyframes set-line { from { translate: 0 112%; } }
+  @keyframes set-line { from { translate: 0 124%; } }
   @keyframes set-in { from { opacity: 0; translate: 0 .65rem; } }
 
   #figure-dialog[open]::backdrop { opacity: 1; transition: opacity .29s var(--ease); }
