@@ -14,9 +14,14 @@ params:
     # url: "https://..."
     # source_label: "arXiv"
     # code: "https://..."
-  # overview_id: "method"
+  # Set to the anchor of the actual pipeline figure in the body.
+  # overview_id: "fig-method"
 ---
 
 ## Abstract {#abstract}
 
 ## Introduction {#introduction}
+
+<!-- Follow the accepted manuscript's section order. Bundle original figures
+     alongside this file. Use Markdown tables for editable results and align
+     numeric columns to the right. -->

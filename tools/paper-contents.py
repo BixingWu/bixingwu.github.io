@@ -1,4 +1,4 @@
-"""Create the Web reader's contents.json from a reviewed HTML article."""
+"""Create contents.json or read a bounded excerpt of a reviewed HTML article."""
 
 import argparse
 import json
@@ -75,15 +75,99 @@ class PaperHeadings(HTMLParser):
         return self.contents
 
 
+class AnchorExcerpt(HTMLParser):
+    """Read the visible content of one element without printing the HTML export."""
+
+    void = frozenset("area base br col embed hr img input link meta param source track wbr".split())
+    blocks = frozenset("p div section h1 h2 h3 h4 h5 h6 figcaption caption tr li br".split())
+    limit = 1600
+
+    def __init__(self, anchor):
+        super().__init__()
+        self.anchor = anchor
+        self.start = self.end = None
+        self.stack = []
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if attrs.get("id") == self.anchor:
+            if self.start is not None:
+                raise ValueError(f"ambiguous anchor #{self.anchor}")
+            self.start = self.getpos()
+        elif not self.stack:
+            return
+
+        hidden = bool(self.stack and self.stack[-1][1])
+        if not hidden:
+            if tag in self.blocks:
+                self.parts.append("\n")
+            if tag in {"th", "td"}:
+                self.parts.append(" | ")
+                for attr in ("colspan", "rowspan"):
+                    if attrs.get(attr, "1") != "1":
+                        self.parts.append(f"[{attr}={attrs[attr]}] ")
+            if tag == "a" and "data-figure-zoom" in attrs:
+                href = (attrs.get("href") or "").strip()
+                if href and not href.lower().startswith("data:"):
+                    self.parts.append(f"[Original: {href}] ")
+            if tag == "img":
+                self.parts.append(f"[Image: {attrs.get('alt') or 'no alt text'}] ")
+            if tag == "math" and attrs.get("alttext"):
+                self.parts.append(f"${attrs['alttext']}$")
+                hidden = True
+        if tag not in self.void:
+            self.stack.append((tag, hidden or tag in {"svg", "style", "script", "annotation"}))
+
+    def handle_data(self, data):
+        if self.stack and not self.stack[-1][1]:
+            self.parts.append(data.replace("\n", " "))
+
+    def handle_endtag(self, tag):
+        if self.stack and self.stack[-1][0] == tag:
+            _, hidden = self.stack.pop()
+            if not hidden and tag in self.blocks:
+                self.parts.append("\n")
+            if not self.stack:
+                self.end = self.getpos()
+
+    def show(self, body, offset):
+        if self.start is None:
+            raise ValueError(f"anchor #{self.anchor} not found")
+        if self.stack:
+            raise ValueError(f"unclosed element in #{self.anchor}")
+        lines = (" ".join(line.split()) for line in "".join(self.parts).split("\n"))
+        excerpt = "\n".join(line for line in lines if line)
+        if not 0 <= offset <= len(excerpt):
+            raise ValueError(f"--offset must be between 0 and {len(excerpt)}")
+        stop = min(len(excerpt), offset + self.limit)
+        line, col = self.start
+        end = f" · closing tag at {self.end[0]}:{self.end[1] + 1}" if self.end else ""
+        print(f"{body}:{line}:{col + 1} · #{self.anchor}{end}")
+        print(f"Text [{offset}:{stop}] of {len(excerpt)} characters")
+        print(excerpt[offset:stop])
+        if stop < len(excerpt):
+            print(f"Remaining: {len(excerpt) - stop} characters · continue with --offset {stop}")
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("body", type=Path, help="assets/papers/<slug>/body.html")
+    cli.add_argument("--context", metavar="ID", help="read just this anchor; never write contents.json")
+    cli.add_argument("--offset", type=int, help="resume the excerpt at this character offset")
     args = cli.parse_args()
+    if args.context is not None and not args.context.removeprefix("#"):
+        cli.error("--context requires a nonempty anchor")
+    if args.offset is not None and args.context is None:
+        cli.error("--offset requires --context ID")
     target = args.body.with_name("contents.json")
     try:
-        parser = PaperHeadings()
+        parser = AnchorExcerpt(args.context.removeprefix("#")) if args.context else PaperHeadings()
         parser.feed(args.body.read_text(encoding="utf-8"))
         parser.close()
+        if args.context:
+            parser.show(args.body, args.offset or 0)
+            return
         contents = parser.result()
         output = json.dumps(contents, ensure_ascii=False, indent=2) + "\n"
         if not target.exists() or target.read_text(encoding="utf-8") != output:

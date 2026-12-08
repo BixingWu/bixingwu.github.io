@@ -1,19 +1,21 @@
 <!-- Editable excerpts from Guo et al., HuPER, arXiv:2602.01634v2 (CC BY 4.0).
      Figure and table numbers refer to https://bixingwu.com/paper/huper/.
-     Each section can be selected or reordered independently for a new meeting. -->
+     For one editable layout, run from the site root:
+     python3 tools/meeting/build_deck.py --slides tools/meeting/huper-example.html --context N
+     1 = figure cover, 2 = method diagram, 3 = paired comparison, 4 = results table, 5 = benchmark differences.
+     Uses the layout.css supplied by build_deck.py new; for standalone builds pass
+     --css tools/meeting/research-layouts.css. -->
 <section class="slide figure-cover" data-slide-title="HuPER">
   <header>
-    <div>
-      <p class="report-kind">Paper discussion</p>
-      <h1>HuPER</h1>
-    </div>
+    <p class="report-kind">Paper discussion</p>
+    <h1>HuPER</h1>
+    <p class="cover-summary">Recognizing phones with 100 hours of English training data.</p>
     <p class="byline">Bixing Wu</p>
   </header>
   <figure class="paper-figure">
     <img src="../../content/paper/huper/preview/huper_profile_pareto_scatter_v4.webp"
          alt="Phone recognition error on five English datasets versus training hours. HuPER is marked by stars at 100 hours.">
-    <figcaption>Phone recognition across five English datasets.</figcaption>
-    <p class="source-credit">Guo et al. · HuPER · Figure 1</p>
+    <figcaption class="source-credit">Guo et al. · Figure 1 · Five English benchmarks</figcaption>
   </figure>
 </section>
 
@@ -22,14 +24,17 @@
     <p class="section-label">Paper</p>
     <h2>How HuPER chooses a decoding route</h2>
   </header>
-  <figure class="paper-figure">
-    <div class="evidence-scroll" role="region" tabindex="0" aria-label="HuPER decoding routes">
+  <figure class="paper-figure wide-diagram">
+    <div class="evidence-scroll" id="huper-routes" role="region" tabindex="0" aria-label="HuPER decoding routes">
       <img src="../../content/paper/huper/preview/huper-figure1-3.webp"
            alt="The recognizer sends phone evidence to the scheduler. With a prompt, decoding uses an external reference. Without a prompt, strong evidence is decoded directly and weak evidence is refined with a predicted transcript.">
     </div>
     <figcaption>Without a prompt, <strong class="em-blue">strong evidence</strong> takes the direct route.
       <strong class="em-red">Weak evidence</strong> triggers transcript-guided refinement.</figcaption>
-    <p class="source-credit">Guo et al. · HuPER · Figure 2</p>
+    <div class="diagram-source">
+      <p class="source-credit">Guo et al. · HuPER · Figure 2</p>
+      <label class="diagram-size"><input type="checkbox" aria-controls="huper-routes">Enlarge diagram</label>
+    </div>
   </figure>
 </section>
 
@@ -40,11 +45,13 @@
   </header>
   <div class="paired-evidence">
     <figure>
+      <h3 class="panel-title">Switching threshold</h3>
       <img src="../../content/paper/huper/ppa_tau_sweep.svg"
            alt="Overall phonetic feature error rate on nfvPPA as the distortion threshold changes.">
       <figcaption>Lowest error near <strong>τ = 0.57</strong>.</figcaption>
     </figure>
     <figure>
+      <h3 class="panel-title">Distortion quintiles</h3>
       <img src="../../content/paper/huper/ppa_distortion_bins.svg"
            alt="Error rates of direct and refined decoding across distortion bins. The gain from refinement concentrates in high-distortion segments.">
       <figcaption>The largest gap between routes occurs in <strong>Q5</strong>.</figcaption>
@@ -56,22 +63,56 @@
 <section class="slide" data-slide-title="Decoding results on nfvPPA">
   <header class="slide-heading">
     <p class="section-label">Experiments</p>
-    <h2>Decoding results on nfvPPA speech</h2>
+    <h2>Selective refinement lowers phonetic error</h2>
   </header>
-  <figure>
-    <table class="data-table result-table" aria-label="Phonetic feature error rate and percentage of utterances refined">
+  <div class="evidence-reading">
+    <figure>
+      <table class="data-table result-table" aria-label="Phonetic feature error rate and percentage of utterances refined">
+        <thead>
+          <tr><th scope="col">Decoder</th><th scope="col">PFER ↓</th><th scope="col">Refined</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Wav2Vec2Phoneme 1-best</th><td>0.46</td><td>–</td></tr>
+          <tr><th scope="row">HuPER 1-best</th><td>0.44</td><td>–</td></tr>
+          <tr data-emphasis><th scope="row">HuPER switched</th><td>0.38</td><td>31.1%</td></tr>
+          <tr><th scope="row">Dysfluent WFST</th><td>0.35</td><td>100%</td></tr>
+          <tr><th scope="row">HuPER + reference</th><td>0.32</td><td>100%</td></tr>
+        </tbody>
+      </table>
+      <figcaption class="source-credit">Table 2 · nfvPPA speech. PFER is phonetic feature error rate, reported as a fraction.</figcaption>
+    </figure>
+    <aside aria-label="Reading the result">
+      <p>Routing <strong class="em-blue">31.1% of utterances</strong> to refinement brings error down from 0.44 with direct HuPER decoding to 0.38.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="slide" data-slide-title="English benchmark comparison">
+  <header class="slide-heading">
+    <p class="section-label">Experiments · English benchmarks</p>
+    <h2>Error drops most on Buckeye</h2>
+  </header>
+  <figure class="comparison-figure">
+    <table class="data-table result-table comparison-table" aria-label="Phonetic feature error rate and absolute reduction from ZIPA to HuPER">
+      <colgroup><col></colgroup>
+      <colgroup><col><col></colgroup>
+      <colgroup><col></colgroup>
       <thead>
-        <tr><th scope="col">Decoder</th><th scope="col">PFER ↓</th><th scope="col">Refined</th></tr>
+        <tr><th rowspan="2" scope="col">Dataset</th><th colspan="2" scope="colgroup">PFER (%) ↓</th><th rowspan="2" scope="col">Drop (pp)</th></tr>
+        <tr><th scope="col">ZIPA</th><th scope="col">HuPER</th></tr>
       </thead>
       <tbody>
-        <tr><th scope="row">Wav2Vec2Phoneme 1-best</th><td>0.46</td><td>–</td></tr>
-        <tr><th scope="row">HuPER 1-best</th><td>0.44</td><td>–</td></tr>
-        <tr data-emphasis><th scope="row">HuPER switched</th><td>0.38</td><td>31.1%</td></tr>
-        <tr><th scope="row">Dysfluent WFST</th><td>0.35</td><td>100%</td></tr>
-        <tr><th scope="row">HuPER + reference</th><td>0.32</td><td>100%</td></tr>
+        <tr data-emphasis><th scope="row">Buckeye</th><td>31.05</td><td>7.36</td><td><span class="delta"><meter min="0" max="25" value="23.69" aria-hidden="true"></meter>23.69</span></td></tr>
+        <tr><th scope="row">DRC-SE</th><td>17.12</td><td>9.08</td><td><span class="delta"><meter min="0" max="25" value="8.04" aria-hidden="true"></meter>8.04</span></td></tr>
+        <tr><th scope="row">L2-ARCTIC</th><td>8.54</td><td>8.00</td><td><span class="delta"><meter min="0" max="25" value="0.54" aria-hidden="true"></meter>0.54</span></td></tr>
+        <tr><th scope="row">EpaDB</th><td>11.63</td><td>10.66</td><td><span class="delta"><meter min="0" max="25" value="0.97" aria-hidden="true"></meter>0.97</span></td></tr>
+        <tr><th scope="row">SO762</th><td>18.20</td><td>9.00</td><td><span class="delta"><meter min="0" max="25" value="9.20" aria-hidden="true"></meter>9.20</span></td></tr>
       </tbody>
+      <tfoot>
+        <tr><th scope="row">Mean</th><td>17.31</td><td>8.82</td><td><span class="delta"><meter min="0" max="25" value="8.49" aria-hidden="true"></meter>8.49</span></td></tr>
+      </tfoot>
     </table>
-    <figcaption>PFER is phonetic feature error rate, reported as a fraction. “Refined” is the share of utterances sent to refinement.</figcaption>
-    <p class="source-credit">Guo et al. · HuPER · Table 2</p>
+    <figcaption>PFER is phonetic feature error rate. Drop = ZIPA − HuPER. <span class="meter-key">Bars span 0–25 percentage points.</span></figcaption>
+    <p class="source-credit">Guo et al. · Table 1 · Same evaluation pipeline. Training data total 28,983 h for ZIPA-CR-NS-Large and 100 h for HuPER.</p>
   </figure>
 </section>

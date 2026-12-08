@@ -1,0 +1,432 @@
+/* Paper-reading layouts for decks written in slides.md (see reading.md).
+   A slide is a heading, the paper's figure, a few lines of text and a footer. The figure
+   takes whatever height the text leaves, so the figure is the largest thing on the slide.
+   reading.py copies this file into a session's layout.css. */
+
+/* One unit follows the stage in both directions, so a slide keeps its proportions
+   in a window, on a projector and in full screen. */
+.slide.rd { --u: min(1cqw, 1.72cqh); --rule: #dde1e6; }
+.slide.rd strong { font-family: "Open Sans", sans-serif; font-weight: 700; font-size: .955em; letter-spacing: -.005em; }
+.slide.rd em { font-style: normal; }
+.slide.rd code { font: .9em/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.slide.rd a { color: var(--accent); text-underline-offset: .15em; }
+.slide .rd-muted { color: #6b6b6b; }
+.slide .rd-small { font-size: .84em; }
+/* One number that carries a column, written [22.0%]{.big} on a line of its own. */
+.slide .rd-big {
+  display: block;
+  color: var(--accent);
+  font: 700 clamp(2.3rem, calc(var(--u) * 5.4), 6.2rem)/1.08 "Open Sans", sans-serif;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Heading: a small line above, the stage of the talk on the right, then the headline. */
+.rd .slide-heading { display: grid; gap: calc(var(--u) * .55); min-width: 0; }
+.rd-top { display: flex; align-items: baseline; justify-content: space-between; gap: .4em 2em; }
+.slide .rd-kicker {
+  margin: 0;
+  color: #9a9a9a;
+  font: 400 clamp(.98rem, calc(var(--u) * 1.68), 1.9rem)/1.1 "Economica", "Arial Narrow", sans-serif;
+  letter-spacing: .015em;
+}
+.slide.rd h2 {
+  font-size: clamp(1.28rem, calc(var(--u) * 2.46), 2.75rem);
+  line-height: 1.18;
+  letter-spacing: -.016em;
+  text-wrap: balance;
+}
+.slide .rd-stages { display: flex; flex: none; margin: 0 0 0 auto; padding: 0; list-style: none; white-space: nowrap; }
+.slide .rd-stages li {
+  display: flex;
+  align-items: center;
+  color: #a8a8a8;
+  font: 400 clamp(.86rem, calc(var(--u) * 1.46), 1.6rem)/1.1 "Economica", "Arial Narrow", sans-serif;
+  letter-spacing: .02em;
+}
+.rd-stages li + li::before { content: ""; order: -2; width: 1.25em; margin-inline: .5em; border-top: 1px solid #d2d2d2; }
+.slide .rd-stages li[aria-current] { color: var(--ink); }
+.rd-stages li[aria-current]::after {
+  content: "";
+  order: -1;
+  width: .5em;
+  height: .5em;
+  margin-right: .4em;
+  border-radius: 1px;
+  background: var(--guide);
+}
+
+/* Body: columns of sections. */
+.rd-body { display: grid; grid-template-columns: var(--split, minmax(0, 1fr)); column-gap: calc(var(--u) * 2.8); min-width: 0; min-height: 0; }
+.rd-body.rd-cols-2 { grid-template-columns: var(--split, minmax(0, 1fr) minmax(0, 1fr)); }
+.rd-body.rd-cols-3 { grid-template-columns: var(--split, repeat(3, minmax(0, 1fr))); column-gap: 0; }
+.rd-col { display: flex; flex-direction: column; gap: calc(var(--u) * 1.15); min-width: 0; min-height: 0; }
+.slide.rd:not(.rd-heroed):not(.cover) > .rd-cols-2 > .rd-col { justify-content: center; }
+/* Three columns of text: the block sits in the middle of the slide and the columns start level. */
+.presenting .slide.rd:not(.rd-heroed):not(.cover) > .rd-cols-3 { align-content: center; }
+.rd-body.rd-cols-3 > .rd-col:not(:last-child) { padding-right: calc(var(--u) * 2.1); }
+.rd-body.rd-cols-3 > .rd-col + .rd-col { padding-left: calc(var(--u) * 2.1); border-left: 1px solid var(--rule); }
+.rd-sec { display: flex; flex: none; flex-direction: column; gap: calc(var(--u) * .56); min-width: 0; }
+.rd-sec.rd-grow { flex: 1 1 auto; min-height: 0; }
+.rd-sec.rd-end { margin-top: auto; }
+
+.slide .rd-label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 .65em;
+  margin: 0;
+  color: #737373;
+  font: 400 clamp(.95rem, calc(var(--u) * 1.5), 1.68rem)/1.15 "Economica", "Arial Narrow", sans-serif;
+  letter-spacing: .015em;
+}
+.rd-label b { color: var(--accent); font-weight: 400; letter-spacing: .07em; text-transform: uppercase; }
+.slide.rd .rd-sec > p {
+  color: var(--ink);
+  font: 400 clamp(1rem, calc(var(--u) * 1.66), 1.85rem)/1.38 "Lato", sans-serif;
+  text-wrap: pretty;
+}
+.slide.rd .rd-sec > .rd-fine {
+  color: #6b6b6b;
+  font-size: clamp(.8rem, calc(var(--u) * 1.2), 1.32rem);
+  line-height: 1.36;
+}
+
+/* A slide of text columns only (a summary) has the room for larger text. */
+.presenting .slide.rd:not(.rd-heroed) > .rd-cols-3 .rd-sec > p:not(.rd-fine) { font-size: clamp(1rem, calc(var(--u) * 1.8), 2rem); }
+.presenting .slide.rd:not(.rd-heroed) > .rd-cols-3 .rd-sec { gap: calc(var(--u) * .9); }
+
+/* Lists. A numbered list is a sequence of method steps. */
+.slide .rd-list { display: grid; gap: calc(var(--u) * .62); margin: 0; padding: 0; list-style: none; counter-reset: item; }
+.slide .rd-list li {
+  position: relative;
+  padding-left: 1.8em;
+  color: #363636;
+  font: 400 clamp(1rem, calc(var(--u) * 1.72), 1.94rem)/1.36 "Lato", sans-serif;
+  counter-increment: item;
+  text-wrap: pretty;
+}
+.slide .rd-list li strong { color: var(--ink); }
+ol.rd-list li::before {
+  content: counter(item);
+  position: absolute;
+  left: 0;
+  top: .14em;
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 2px;
+  background: var(--accent);
+  color: #fff;
+  font: 700 .74em/1 "Open Sans", sans-serif;
+}
+.slide ul.rd-list li { padding-left: 1.15em; }
+ul.rd-list li::before { content: ""; position: absolute; left: .18em; top: .54em; width: .34em; height: .34em; border-radius: 1px; background: #8f8f8f; }
+/* The takeaway ("=> …" in slides.md): the presenter's own reading of the paper, in one line. */
+.slide.rd .rd-sec > .rd-take {
+  position: relative;
+  margin-top: calc(var(--u) * .3);
+  padding-left: 1.42em;
+  color: var(--mark);
+  font: 600 clamp(1rem, calc(var(--u) * 1.68), 1.9rem)/1.34 "Open Sans", sans-serif;
+  letter-spacing: -.008em;
+  text-wrap: pretty;
+}
+.rd-take::before { content: "⇒"; position: absolute; left: 0; top: -.04em; font-weight: 400; }
+.slide.rd .rd-take strong { font-size: 1em; font-weight: 700; }
+.slide.rd .rd-take em { color: inherit; }
+.slide.rd .rd-take + .rd-take { margin-top: 0; }
+
+/* Tables. A row whose first cell is bold in slides.md is the highlighted row. */
+.rd-scroll { min-width: 0; }
+.slide .rd-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-block: 1.5px solid #1a1a1a;
+  color: var(--ink);
+  font: 400 clamp(.95rem, calc(var(--u) * 1.5), 1.68rem)/1.25 "Lato", sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+.rd-table :is(th, td) { padding: calc(var(--u) * .38) .55em; font-weight: 400; text-align: left; vertical-align: baseline; }
+.rd-table :is(th, td):first-child { padding-left: .5em; }
+.rd-table :is(th, td):last-child { padding-right: .5em; }
+.rd-table thead th {
+  padding-block: calc(var(--u) * .42);
+  border-bottom: 1px solid #7f7f7f;
+  color: #4a4a4a;
+  font: 700 .82em/1.2 "Open Sans", sans-serif;
+  vertical-align: bottom;
+}
+.rd-table tbody tr + tr > * { border-top: 1px solid #e7e9ec; }
+/* Number columns take the width of their content; the first column gets the rest. */
+.rd-table .r { width: 1%; text-align: right; white-space: nowrap; }
+.rd-table .c { text-align: center; }
+.rd-table td:is(.num, .pos, .neg) { white-space: nowrap; }
+.rd-table tr.hi > * { background: #edf2f9; color: var(--accent); font: 700 .955em/1.31 "Open Sans", sans-serif; }
+.rd-table tr.group > th {
+  padding-top: calc(var(--u) * .78);
+  padding-bottom: calc(var(--u) * .2);
+  color: #737373;
+  font: 400 1.03em/1.1 "Economica", "Arial Narrow", sans-serif;
+  letter-spacing: .02em;
+}
+.rd-table tbody tr.group + tr > * { border-top: 0; }
+.rd-table td.pos { color: var(--accent); }
+.rd-table td.neg { color: var(--mark); }
+/* Every row starts in bold: the first column names the rows, and no row is singled out. */
+.rd-table.lead tbody th { color: var(--ink); font: 700 .955em/1.31 "Open Sans", sans-serif; white-space: nowrap; }
+.rd-table.compact { font-size: clamp(.88rem, calc(var(--u) * 1.36), 1.5rem); }
+.rd-cols-1 .rd-table :is(th, td) { padding-block: calc(var(--u) * .62); }
+.rd-cols-1 .rd-table thead th { padding-block: calc(var(--u) * .52); }
+
+/* Callout: the one line to remember, or the limit of the result. */
+.slide .rd-call {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0 .95em;
+  margin: 0;
+  padding: calc(var(--u) * .72) calc(var(--u) * 1.15);
+  border-left: 3px solid var(--accent);
+  background: #f2f5f9;
+}
+.rd-call > b {
+  color: var(--accent);
+  font: 400 clamp(.95rem, calc(var(--u) * 1.5), 1.68rem)/1.2 "Economica", "Arial Narrow", sans-serif;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.slide .rd-call p {
+  grid-column: 2;
+  color: var(--ink);
+  font: 400 clamp(.98rem, calc(var(--u) * 1.56), 1.74rem)/1.36 "Lato", sans-serif;
+  text-wrap: pretty;
+}
+.rd-call > p:first-child { grid-column: 1 / -1; }
+
+/* Figures. The picture keeps its shape inside whatever room the slide leaves it, and outlines
+   or remarks written in slides.md stay on the right spot because they sit on the picture itself. */
+.slide .rd-fig {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * .45);
+  min-width: 0;
+  margin: 0;
+  font-size: clamp(.8rem, calc(var(--u) * 1.3), 1.45rem);
+}
+.rd-pane { min-width: 0; }
+.rd-shot { position: relative; width: 100%; margin-inline: auto; aspect-ratio: var(--ar, 1.6); }
+/* The player caps images in a figure at half the screen. Here the pane decides the size. */
+.slide .rd-shot > :is(svg, img) { position: absolute; inset: 0; display: block; width: 100%; max-width: none; height: 100%; max-height: none; }
+.rd-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: max(2px, .14em) solid var(--mark);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.rd-tag {
+  position: absolute;
+  padding: .04em .32em;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 88%);
+  color: var(--mark);
+  font: 700 1.16em/1.25 "Open Sans", sans-serif;
+  white-space: nowrap;
+}
+/* A figure named in slides.md whose file is still to come. */
+.rd-blank {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: .4em;
+  overflow: hidden;
+  padding: 1em;
+  border: max(2px, .12em) dashed #b4b4b4;
+  border-radius: 4px;
+  background: #fafafa;
+  color: #7a7a7a;
+  font: 400 1em/1.3 "Lato", sans-serif;
+  text-align: center;
+}
+
+.rd-blank b {
+  color: #4a4a4a;
+  font: 600 1.12em/1.2 "Open Sans", sans-serif;
+}
+
+.rd-blank small {
+  font-size: .9em;
+}
+
+.slide .rd-fig figcaption { color: #7a7a7a; font: 400 .94em/1.3 "Lato", sans-serif; text-align: center; }
+.rd-fig.frame .rd-shot { outline: 1px solid #dfe4ec; outline-offset: .45em; border-radius: 3px; }
+@media (min-width: 43.01rem) and (min-height: 30.01rem) {
+  .presenting .rd-fig { flex: 1 1 0; min-height: calc(var(--u) * 11); }
+  .presenting .rd-pane { display: grid; flex: 1 1 0; place-items: center; min-height: 0; container-type: size; }
+  /* Inside the pane 100cqw and 100cqh are the pane itself: the picture is as large as fits, at its own shape. */
+  .presenting .rd-shot { width: min(100cqw, 100cqh * var(--ar, 1.6)); }
+  .presenting .rd-fig:is(.strip, .fit) { flex: 0 0 auto; min-height: 0; }
+  .presenting .rd-fig:is(.strip, .fit) .rd-pane { display: block; flex: none; container-type: normal; }
+  .presenting .rd-fig:is(.strip, .fit) .rd-shot { width: 100%; }
+}
+.rd-fig .a-pop { transform-box: fill-box; transform-origin: center; }
+.rd-fig .a-cut { opacity: .34; }
+
+/* Footer: the deck on the left, this slide's source on the right, then the page number. */
+.rd-foot {
+  display: flex;
+  align-items: baseline;
+  gap: 1.3em;
+  min-width: 0;
+  padding-top: calc(var(--u) * .7);
+  border-top: 1px dashed #b7b7b7;
+  color: #6b6b6b;
+  font: 400 clamp(.72rem, calc(var(--u) * 1.14), 1.22rem)/1.3 "Lato", sans-serif;
+}
+.rd-deck { color: var(--ink); font: 700 .95em/1.3 "Open Sans", sans-serif; white-space: nowrap; }
+.rd-src { flex: 1 1 0; min-width: 0; text-align: right; }
+.slide.rd .rd-src a { color: #4a5d78; text-decoration: none; border-bottom: 1px solid #c5d0df; }
+.slide.rd .rd-src a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.rd-page { flex: none; min-width: 1.4em; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+
+.presenting .slide.rd:not(.cover) {
+  grid-template-rows: auto minmax(min-content, 1fr) auto;
+  gap: calc(var(--u) * 1.32);
+  padding-block: calc(var(--u) * 1.9) calc(var(--u) * 1.0);
+}
+.presenting .slide.rd.rd-banded:not(.cover) { grid-template-rows: auto minmax(min-content, 1fr) auto auto; }
+.presenting .slide.rd.rd-heroed:not(.cover) {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: calc(var(--u) * 1.25);
+}
+.rd-hero {
+  display: grid;
+  grid-template-columns: var(--hsplit, minmax(0, 1fr));
+  gap: calc(var(--u) * 2.2);
+  min-width: 0;
+  min-height: 0;
+}
+.rd-hero.rd-hcols-2 { grid-template-columns: var(--hsplit, minmax(0, 1fr) minmax(0, 1fr)); }
+.rd-hero.rd-hcols-3 { grid-template-columns: var(--hsplit, repeat(3, minmax(0, 1fr))); }
+.rd-hcol { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 0; }
+.rd-hcol > .rd-sec { flex: 1 1 0; min-height: 0; }
+@media (max-width: 43rem) {
+  .rd-hero:is(.rd-hcols-2, .rd-hcols-3) { grid-template-columns: minmax(0, 1fr); }
+}
+/* On a phone a figure keeps its own height, so the text follows it directly and the spare room stays at the bottom. */
+@media (max-width: 43rem), (max-height: 30rem) {
+  .presenting .slide.rd.rd-heroed:not(.cover) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .rd-hcol > .rd-sec { flex: 0 0 auto; }
+  .slide.rd:not(.cover) > .rd-body { align-content: start; }
+  .slide.rd:not(.rd-heroed):not(.cover) > .rd-cols-2 > .rd-col { justify-content: flex-start; }
+}
+/* Figure on the left, text beside it: the text sits level with the middle of the figure. */
+.presenting .slide.rd-a-side > .rd-cols-2 > .rd-col:last-child .rd-list { gap: calc(var(--u) * 1.05); }
+.presenting .slide.rd-a-side > .rd-cols-2 > .rd-col:last-child .rd-take { margin-top: calc(var(--u) * .7); }
+.presenting .slide.rd-a-stack > .rd-cols-2 { align-items: center; }
+.presenting .slide.rd:not(.cover) > :is(.rd-hero, .rd-body) { align-self: stretch; }
+/* A slide of one column that holds only a table or text sits a little below the heading. */
+.presenting .slide.rd > .rd-cols-1 { padding-top: calc(var(--u) * .45); }
+
+/* Cover: what kind of talk, the title, who and when. The right side lists the papers. */
+.slide.rd-cover {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: calc(var(--u) * 5.5);
+  align-content: center;
+  align-items: center;
+  padding-inline: max(var(--edge), 6cqw);
+}
+.presenting .slide.rd-cover { align-content: center; align-items: center; padding-block: calc(var(--u) * 4); }
+/* A cover without a picture: the title may run across the slide. */
+.slide.rd-cover > header:only-child { grid-column: 1 / -1; }
+.slide.rd-cover > header:only-child h1 { max-width: 19em; }
+.rd-cover .report-kind {
+  margin-bottom: .5em;
+  color: #737373;
+  font: 400 clamp(1.3rem, calc(var(--u) * 2.5), 2.9rem)/1.12 "Economica", "Arial Narrow", sans-serif;
+  letter-spacing: .012em;
+}
+.slide.rd-cover h1 { font-size: clamp(2.05rem, calc(var(--u) * 4.5), 5.2rem); line-height: 1.1; letter-spacing: -.024em; text-wrap: balance; }
+.presenting .slide.rd-cover .byline, .slide.rd-cover .byline {
+  margin-top: 1.7em;
+  color: var(--ink);
+  font: 400 clamp(1.05rem, calc(var(--u) * 1.95), 2.2rem)/1.25 "Lato", sans-serif;
+}
+.rd-cover .byline span + span { margin-top: .28em; color: #6b6b6b; font: 400 .8em/1.3 "Lato", sans-serif; }
+.rd-cover .rd-agenda { align-self: center; }
+.rd-cover .rd-agenda:has(.rd-fig) { display: grid; place-items: center; }
+.rd-cover .rd-agenda .rd-sec.rd-grow { width: min(82%, calc(var(--u) * 32)); flex: none; }
+.presenting .rd-cover .rd-fig { flex: none; min-height: 0; }
+.presenting .rd-cover .rd-pane { display: block; flex: none; container-type: normal; }
+.presenting .rd-cover .rd-shot { width: 100%; }
+.slide.rd-cover .rd-agenda .rd-table { border-block: 0; font-size: clamp(1rem, calc(var(--u) * 1.72), 1.92rem); line-height: 1.3; }
+.rd-agenda .rd-table :is(th, td) { padding: calc(var(--u) * 1.02) .6em; }
+.rd-agenda .rd-table tbody tr + tr > * { border-top: 1px dashed #c4c4c4; }
+.rd-agenda .rd-table tbody th {
+  padding-left: 0;
+  color: var(--accent);
+  font: 400 1.06em/1.2 "Economica", "Arial Narrow", sans-serif;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.rd-agenda .rd-table td { color: #595959; }
+.rd-agenda .rd-table td strong { color: var(--ink); }
+
+/* Steps (steps: on). Without the script, in a thumbnail and in print, everything is visible. */
+.rd-stepping [data-step] { visibility: hidden; opacity: 0; }
+.rd-stepping [data-step].is-on { visibility: visible; opacity: 1; }
+.rd-pips { display: flex; flex: none; align-self: center; gap: .3rem; }
+.rd-pips i { width: .34rem; height: .34rem; border-radius: 50%; background: #d4d4d4; }
+.rd-pips i.on { background: #8a8a8a; }
+/* Stage mode (press F in a standalone deck): the slide alone, full screen. */
+body.rd-stage #deck-footer, body.rd-stage #slide-previews, body.rd-stage #preview-backdrop { display: none !important; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A slide entered by stepping forward settles in once. A slide reached by a jump is simply there. */
+  .rd-live .rd-hero { animation: rd-rise .42s cubic-bezier(.2, .75, .25, 1) backwards; animation-delay: 40ms; }
+  .rd-live .rd-col { animation: rd-rise .42s cubic-bezier(.2, .75, .25, 1) backwards; animation-delay: 90ms; }
+  .rd-live .rd-col + .rd-col { animation-delay: 165ms; }
+  .rd-live .rd-col + .rd-col + .rd-col { animation-delay: 235ms; }
+  .rd-live .rd-band { animation: rd-rise .42s cubic-bezier(.2, .75, .25, 1) backwards; animation-delay: 210ms; }
+  .rd-live .float { animation: rd-float 5.5s ease-in-out infinite; }
+  .rd-live .a-pop { animation: rd-pop .36s cubic-bezier(.2, .8, .25, 1) var(--d, 0s) backwards; }
+  .rd-live .a-fade { animation: rd-fade .38s ease-out var(--d, 0s) backwards; }
+  .rd-live .a-draw { stroke-dasharray: var(--len, 120); animation: rd-draw .44s cubic-bezier(.3, .7, .2, 1) var(--d, 0s) backwards; }
+  .rd-live .a-cut { animation: rd-cut .55s ease-out var(--d, 0s) backwards; }
+  .rd-stepping [data-step].is-on.rd-play { animation: rd-rise .4s cubic-bezier(.2, .75, .25, 1) backwards; }
+  @keyframes rd-rise { from { opacity: 0; transform: translateY(.5em); } }
+  @keyframes rd-float { 50% { transform: translateY(-5px); } }
+  @keyframes rd-pop { from { opacity: 0; transform: scale(.94); } }
+  @keyframes rd-fade { from { opacity: 0; } }
+  @keyframes rd-draw { from { stroke-dashoffset: var(--len, 120); opacity: 0; } 12% { opacity: 1; } }
+  @keyframes rd-cut { from { opacity: 1; } }
+}
+
+@media (max-width: 43rem) {
+  .rd-top { flex-wrap: wrap; }
+  .slide .rd-stages { margin-left: 0; }
+  .rd-body.rd-cols-2, .rd-body.rd-cols-3 { grid-template-columns: minmax(0, 1fr); }
+  .rd-body:is(.rd-cols-2, .rd-cols-3) > .rd-col:not(:last-child) { padding-right: 0; }
+  .rd-body:is(.rd-cols-2, .rd-cols-3) > .rd-col + .rd-col { margin-top: 1.3rem; padding: 1.3rem 0 0; border-left: 0; border-top: 1px solid var(--rule); }
+  .rd-col { gap: 1.1rem; }
+  .rd-sec { gap: .5rem; }
+  .rd-sec.rd-end { margin-top: 0; }
+  .slide .rd-table { min-width: 27rem; }
+  .rd-foot { margin-top: 1.2rem; flex-wrap: wrap; gap: .2em 1em; }
+  .rd-src { flex-basis: 100%; order: 3; text-align: left; }
+  .rd-page { margin-left: auto; }
+  .slide.rd-cover { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .slide.rd-cover .rd-agenda .rd-table { min-width: 0; }
+  .rd-agenda .rd-table :is(th, td) { padding: .6rem .5em; }
+  .rd-pips { display: none; }
+}
+@media print {
+  .rd-stepping [data-step] { visibility: visible !important; opacity: 1 !important; }
+  .rd-pips { display: none; }
+}

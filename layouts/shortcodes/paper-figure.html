@@ -4,8 +4,14 @@
 {{- with .Page.Resources.Get $src }}
 <figure{{ with $.Get "id" }} id="{{ . }}"{{ end }}>
   <a href="{{ .RelPermalink }}" data-figure-zoom aria-label="Enlarge figure">
-    <img class="ltx_graphics" src="{{ .RelPermalink }}" alt="{{ $alt }}" loading="lazy" decoding="async">
+    {{- if in (slice "image/png" "image/jpeg" "image/webp") .MediaType.Type }}
+      {{- $preview := . -}}{{- if gt .Width 800 -}}{{- $preview = .Resize "800x webp q88" -}}{{- end -}}
+      {{- $large := . -}}{{- if gt .Width 1440 -}}{{- $large = .Resize "1440x webp q90" -}}{{- end -}}
+      <img class="ltx_graphics" src="{{ $preview.RelPermalink }}"{{ if ne $large.Width $preview.Width }} srcset="{{ $preview.RelPermalink }} {{ $preview.Width }}w, {{ $large.RelPermalink }} {{ $large.Width }}w" sizes="(max-width: 54rem) 94vw, 46rem"{{ end }} width="{{ .Width }}" height="{{ .Height }}" alt="{{ $alt }}" loading="lazy" decoding="async">
+    {{- else }}
+      <img class="ltx_graphics" src="{{ .RelPermalink }}" alt="{{ $alt }}" loading="lazy" decoding="async">
+    {{- end }}
   </a>
-  {{ with $.Get "caption" }}<figcaption class="ltx_caption">{{ . }}</figcaption>{{ end }}
+  {{ with $.Get "caption" }}<figcaption class="ltx_caption">{{ with $.Get "label" }}<strong class="ltx_tag">{{ . }}</strong> {{ end }}{{ . }}</figcaption>{{ end }}
 </figure>
 {{- else -}}{{- errorf "%s: missing bundled figure %q" .Position $src -}}{{- end -}}

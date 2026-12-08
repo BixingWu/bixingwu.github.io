@@ -1,18 +1,29 @@
-// Render the authored deck in a fresh, offline browser context; stdout is the image list.
+// Render deck thumbnails, or one full-size slide for reviewing an edit.
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
 
 function loadChromium() {
   try {
     return require("playwright").chromium;
   } catch {
-    const bundled = path.join(path.dirname(process.execPath), "..", "node_modules", "playwright");
-    return require(bundled).chromium;
+    const runtime = path.join(path.dirname(process.execPath), "..", "node_modules", "playwright");
+    const desktop = path.join(os.homedir(), ".cache", "codex-runtimes", "codex-primary-runtime",
+      "dependencies", "node", "node_modules", "playwright");
+    return require(fs.existsSync(runtime) ? runtime : desktop).chromium;
   }
 }
 
 async function render() {
-  const html = fs.readFileSync(0, "utf8");
+  const args = process.argv.slice(2);
+  const [option, number, source, output] = args;
+  const selected = Number(number);
+  if (args.length && (args.length !== 4 || option !== "--slide" ||
+      !Number.isSafeInteger(selected) || selected < 1 || path.extname(output).toLowerCase() !== ".png")) {
+    throw new Error("Usage: render_previews.cjs --slide PAGE deck.html review.png (or pipe HTML on stdin for thumbnails)");
+  }
+  if (source && path.resolve(source) === path.resolve(output)) throw new Error("Choose a separate PNG output.");
+  const html = fs.readFileSync(source || 0, "utf8");
   const chromium = loadChromium();
   let browser;
   try {
@@ -27,7 +38,7 @@ async function render() {
   }
   try {
     const context = await browser.newContext({
-      viewport: {width: 1280, height: 720}, deviceScaleFactor: 0.25,
+      viewport: {width: 1280, height: 720}, deviceScaleFactor: source ? 1 : 0.25,
       offline: true, serviceWorkers: "block", reducedMotion: "reduce", colorScheme: "light",
     });
     await context.route("**/*", route => route.abort());
@@ -45,15 +56,31 @@ async function render() {
     const slides = page.locator("#slides > section.slide");
     const count = await slides.count();
     if (!count) throw new Error("No top-level slides found.");
+    if (source && selected > count) throw new Error(`Choose a slide from 1 through ${count}.`);
+    if (source) await page.locator(`[data-slide-number="${selected}"]`).evaluate(button => button.click());
     const previews = [];
-    for (let i = 0; i < count; i++) {
-      if (i) await page.locator("#next").evaluate(button => button.click());
+    const first = source ? selected - 1 : 0;
+    const last = source ? selected : count;
+    for (let i = first; i < last; i++) {
+      if (i > first) await page.locator("#next").evaluate(button => button.click());
       const slide = slides.nth(i);
       await slide.waitFor({state: "visible"});
       await slide.evaluate(async section => {
         for (const video of section.querySelectorAll("video")) {
           video.pause();
-          if (video.readyState >= 1) video.currentTime = 0;
+          if (video.poster) {
+            const poster = new Image();
+            poster.src = video.poster;
+            await poster.decode();
+            // Seeking presents a decoded frame. Reset the preview's video to its poster.
+            video.controls = false;
+            video.autoplay = false;
+            video.removeAttribute("src");
+            video.querySelectorAll("source").forEach(source => source.remove());
+            video.load();
+          } else if (video.readyState >= 1) {
+            video.currentTime = 0;
+          }
         }
         for (const svg of section.querySelectorAll("svg")) {
           svg.pauseAnimations();
@@ -66,6 +93,10 @@ async function render() {
         await document.fonts.ready;
         await new Promise(resolve => requestAnimationFrame(resolve));
       });
+      if (source) {
+        await page.screenshot({type: "png", path: output});
+        return;
+      }
       const jpeg = await page.screenshot({type: "jpeg", quality: 84});
       previews.push("data:image/jpeg;base64," + jpeg.toString("base64"));
     }

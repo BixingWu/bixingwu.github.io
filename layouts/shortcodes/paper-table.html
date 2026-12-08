@@ -1,0 +1,8 @@
+{{- $label := .Get "label" -}}
+{{- $caption := .Get "caption" -}}
+<figure class="native-table"{{ if eq (.Get "rowlabels") "true" }} data-row-labels{{ end }}{{ with .Get "id" }} id="{{ . }}"{{ end }}>
+  {{ if or $label $caption }}<figcaption class="ltx_caption">{{ with $label }}<strong class="ltx_tag">{{ . }}</strong> {{ end }}{{ $caption }}</figcaption>{{ end }}
+  <div class="paper-scroll" role="region" aria-label="{{ $label | default "Results table" }}" tabindex="0">
+    {{ .Page.RenderString (dict "display" "block") .Inner }}
+  </div>
+</figure>
