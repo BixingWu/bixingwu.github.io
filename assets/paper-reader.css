@@ -61,15 +61,15 @@
 .reader-footer a { color: var(--quiet); }
 .reader-footer a:hover { color: var(--blue); }
 .reader-footer p a { display: inline; }
-#reader-figure { width: min(75rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: .6rem 1.15rem .95rem; background: var(--page); color: var(--ink); border: 0; box-shadow: 0 0 0 1px var(--rule-strong), 0 30px 90px -20px var(--shade); overflow: auto; }
+#reader-figure { width: min(75rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: .6rem 1.15rem .95rem; background: var(--page); color: var(--ink); border: 0; box-shadow: 0 0 0 1px var(--rule-strong), 0 30px 90px -20px var(--shade); overflow: auto; transform-origin: 0 0; }
 #reader-figure::backdrop { background: light-dark(#13141466, #04060cb8); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-:root:has(#reader-figure[open]) { overflow: hidden; }
 .zoom-tools { position: sticky; inset-block-start: -.6rem; z-index: 1; margin-bottom: .35rem; background: var(--page); }
 .zoom-tools > a { margin-inline-start: auto; }
 #reader-figure-stage { overflow: auto; overscroll-behavior: contain; max-height: 65dvh; padding: clamp(.4rem, 1.2vw, .85rem); background: var(--figure-paper); isolation: isolate; }
 #reader-figure img { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(65dvh - 1.7rem); margin-inline: auto; mix-blend-mode: multiply; }
 #reader-figure-stage[data-enlarged] img { max-width: none; max-height: none; }
 #reader-figure [data-figure-caption] { font-size: .8125rem; color: var(--quiet); margin: .75rem 0 0; }
+#reader-figure [data-figure-caption] a { color: inherit; text-decoration: none; }
 
 /* The list of papers repeats the front page's entries, with a sentence on each in place of its authors. */
 .papers-index { padding-top: clamp(2.6rem, 6.2vw, 5.2rem); }
@@ -107,6 +107,9 @@
 @media (max-width: 36rem) {
   .index-paper { grid-template-areas: "venue" "title" "visual" "summary" "links"; }
   .summary { margin-top: .85rem; }
+  /* On a phone the value column would be too narrow to hold a link; continuations step in from the field instead,
+     and the type comes down a size so the link fits whole on its line. */
+  #paper-bibtex { --hang: 4ch; font-size: .75rem; }
 }
 @media (max-width: 32rem) {
   .paper-lead { padding-block: 1.9rem 1.1rem; }
@@ -115,9 +118,28 @@
   #reader-figure { width: calc(100vw - 1rem); padding: .4rem .6rem .7rem; }
   .zoom-tools { gap: 0 1rem; inset-block-start: -.4rem; }
 }
+@media (max-width: 21rem) {
+  /* The paper's five links keep to one line on the narrowest phones. */
+  .reader-resources { gap: 0 1rem; }
+}
 @media (prefers-reduced-motion: no-preference) {
   :is(.reader-resources a, .cite-tools > *, .zoom-tools > *, #paper-contents li a, .overview-figure figcaption a, .reader-footer a) { transition: color .2s var(--ease), text-decoration-color .2s var(--ease), border-color .2s var(--ease); }
   :is(.overview-figure > a, .paper-body figure > a[data-figure-zoom]) { transition: box-shadow .25s var(--ease); }
+  /* On a phone the contents drop into place from under the bar that holds them. */
+  @media (max-width: 54rem) {
+    #paper-contents.interactive-contents[open] > ol { transition: opacity .16s var(--ease), translate .3s var(--expo); }
+    @starting-style {
+      #paper-contents.interactive-contents[open] > ol { opacity: 0; translate: 0 -.45rem; }
+    }
+  }
+  /* The enlargement's surroundings follow the figure in and out, as on the front page. */
+  #reader-figure[open]::backdrop { opacity: 1; transition: opacity .29s var(--ease); }
+  #reader-figure[open] :is(.zoom-tools, [data-figure-caption]) { opacity: 1; transition: opacity .18s ease-out .1s; }
+  @starting-style {
+    #reader-figure[open]::backdrop, #reader-figure[open] :is(.zoom-tools, [data-figure-caption]) { opacity: 0; }
+  }
+  #reader-figure[open][data-closing]::backdrop { opacity: 0; transition-duration: .24s; }
+  #reader-figure[open][data-closing] :is(.zoom-tools, [data-figure-caption]) { opacity: 0; transition: opacity .12s ease-in; }
 }
 @media print {
   .page-bar, .reader-aside, .paragraph-link, .cite-tools, .reader-footer, #reader-figure { display: none !important; }

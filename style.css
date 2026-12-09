@@ -57,6 +57,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; line-height: 1.5; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
 h1, h2, h3, p, figure { margin: 0; }
+/* Running text does not end on a lone word. Anything that sets its own wrapping keeps it. */
+:where(p, li, dd, figcaption, blockquote) { text-wrap-style: pretty; }
 a { color: var(--blue); text-underline-offset: .24em; text-decoration-thickness: 1px; }
 a:hover { text-decoration: underline; }
 a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
@@ -187,7 +189,9 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
 
 #figure-dialog { width: min(71rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; background: var(--page); color: var(--ink); border: 0; box-shadow: 0 0 0 1px var(--rule-strong), 0 30px 90px -20px var(--shade); transform-origin: 0 0; }
 #figure-dialog::backdrop { background: light-dark(#13141466, #04060cb8); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-:root:has(#figure-dialog[open]) { overflow: hidden; }
+/* Under an enlargement the page holds still: the scrollbar it gives up is made good in margin (--scrollbar, set on opening). */
+:root:has(:is(#figure-dialog, #reader-figure)[open]) { overflow: hidden; padding-inline-end: var(--scrollbar, 0px); }
+:root:has(#figure-dialog[open]) .site-bar { padding-inline-end: var(--scrollbar, 0px); }
 .figure-toolbar { display: flex; align-items: baseline; gap: 1.4rem; padding: .8rem 1.15rem; border-bottom: 1px solid var(--rule); }
 #figure-dialog-title { margin-right: auto; font-size: 1.4rem; line-height: 1.2; letter-spacing: -.012em; }
 #figure-source, #figure-close { font-size: .875rem; font-weight: 500; }
@@ -280,15 +284,19 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
   @view-transition { navigation: none; }
 }
 .paper-figure { view-transition-class: carried; }
-:root[data-switching] * { view-transition-name: none !important; }
+/* Changing appearance, the page turns over as one picture: nothing is carried on its own, nothing eases into its new colour. */
+:root[data-switching] * { view-transition-name: none !important; transition: none !important; }
+img[data-fades] { view-transition-name: none !important; }
 @media (prefers-reduced-motion: no-preference) {
-  :root { scroll-behavior: smooth; }
+  /* Jumps the reader asks for glide. The browser's own (putting a page back where it was, opening at a section)
+     are immediate: the scripts set this only once the reader has pressed something. */
+  :root[data-glide] { scroll-behavior: smooth; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; animation-timing-function: cubic-bezier(.32,0,.2,1); }
   ::view-transition { pointer-events: none; }
   /* The carried figure keeps the tone of its paper while it travels, so it reads the same in the dark.
      A figure that is not going anywhere fades with its page. */
   ::view-transition-group(.carried) { animation-duration: .55s; animation-timing-function: var(--expo); mix-blend-mode: normal; }
-  ::view-transition-old(.carried), ::view-transition-new(.carried) { height: 100%; object-fit: contain; background: #fff; filter: brightness(var(--plate-tone)); animation-duration: .3s; }
+  ::view-transition-old(.carried), ::view-transition-new(.carried) { height: 100%; object-fit: contain; background: #fff; filter: brightness(var(--plate-tone)); animation-duration: .3s; animation-timing-function: cubic-bezier(.32,0,.2,1); }
 
   .site-bar[data-pinned=""] { animation: bar-in .45s var(--expo); }
   .site-bar[data-leaving] { animation: bar-out .2s var(--ease) forwards; }
@@ -317,9 +325,11 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
   :root:not([data-entered]) .role { animation-delay: .36s; }
   :root:not([data-entered]) .bio { animation-delay: .44s; }
   :root:not([data-entered]) .profile-links { animation-delay: .54s; }
+  :root:not([data-entered]) .cover + .wrap { animation: set-in .9s var(--out) .62s backwards; }
   @keyframes draw-wall { from { scale: 1 0; } }
   @keyframes hang { from { opacity: 0; translate: 0 -.75rem; } }
-  @keyframes set-line { from { translate: 0 124%; } }
+  /* Down by its own line, the mask's lower margin and the height capitals rise above the line, so not a stroke shows. */
+  @keyframes set-line { from { translate: 0 calc(100% + .5em); } }
   @keyframes set-in { from { opacity: 0; translate: 0 .65rem; } }
 
   #figure-dialog[open]::backdrop { opacity: 1; transition: opacity .29s var(--ease); }

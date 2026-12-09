@@ -40,9 +40,14 @@ function switchTheme() {
 
 toggle.hidden = false;
 toggle.addEventListener("click", () => {
-  if (!document.startViewTransition || reducedMotion.matches) return switchTheme();
-  // The whole page changes as one picture; nothing is carried on its own.
+  // The whole page changes as one picture (style.css).
   root.dataset.switching = "";
+  if (!document.startViewTransition || reducedMotion.matches) {
+    switchTheme();
+    document.body.offsetWidth; // The new colours are set before easing returns.
+    delete root.dataset.switching;
+    return;
+  }
   document.startViewTransition(switchTheme).finished.finally(() => delete root.dataset.switching);
 });
 updateToggle();
@@ -214,8 +219,12 @@ nav.addEventListener("focusout", scheduleNavigation);
 reducedMotion.addEventListener("change", scheduleNavigation);
 followHash();
 
-// Reveal entries once as they scroll into view. Anything already on screen stays put.
-if ("IntersectionObserver" in window && !reducedMotion.matches) {
+// Reveal entries once as they scroll into view. Anything already on screen stays put, and so does a page the
+// browser puts back where the reader left it (going back, reloading, opening a section): this script runs before
+// that scroll is restored, when everything there would still look off-screen.
+const arrival = performance.getEntriesByType?.("navigation")[0]?.type;
+const restored = arrival === "back_forward" || arrival === "reload" || Boolean(location.hash);
+if ("IntersectionObserver" in window && !reducedMotion.matches && !restored) {
   const revealer = new IntersectionObserver(entries => {
     const arriving = entries.filter(entry => entry.isIntersecting)
       .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
@@ -334,6 +343,7 @@ if (dialog && typeof dialog.showModal === "function") {
       source.textContent = link.dataset.sourceLabel || "View in paper";
       title.textContent = link.dataset.label || link.dataset.paper;
       link.focus({ preventScroll: true });
+      root.style.setProperty("--scrollbar", `${innerWidth - root.clientWidth}px`);
       dialog.showModal();
       close.focus({ preventScroll: true });
       motion = animateFigure(thumb);

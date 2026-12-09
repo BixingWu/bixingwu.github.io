@@ -34,11 +34,12 @@
 .paper-body .ltx_ref { overflow-wrap: anywhere; }
 .paper-body cite { font-style: normal; white-space: nowrap; }
 .paper-body .ltx_nobreak { white-space: nowrap; }
-.paper-body .ltx_font_bold { font-weight: 650; }
-.paper-body .ltx_font_medium { font-weight: 400; }
-.paper-body .ltx_font_italic { font-style: italic; }
-.paper-body .ltx_font_typewriter { font-family: var(--mono-face); font-size: .84em; }
-.paper-body [style*="--ltx-fg-color"] {
+/* A caption shown with its enlarged figure is set as it is in the paper. */
+:is(.paper-body, [data-figure-caption]) .ltx_font_bold { font-weight: 650; }
+:is(.paper-body, [data-figure-caption]) .ltx_font_medium { font-weight: 400; }
+:is(.paper-body, [data-figure-caption]) .ltx_font_italic { font-style: italic; }
+:is(.paper-body, [data-figure-caption]) .ltx_font_typewriter { font-family: var(--mono-face); font-size: .84em; }
+:is(.paper-body, [data-figure-caption]) [style*="--ltx-fg-color"] {
   color: light-dark(color-mix(in srgb, var(--ltx-fg-color) 77%, black), color-mix(in srgb, var(--ltx-fg-color) 44%, white));
 }
 .paper-body :is(.ltx_itemize, .ltx_enumerate) { margin: .7em 0; padding-inline-start: 1.55em; }
@@ -53,7 +54,7 @@
 .paper-body .ltx_caption { max-inline-size: 82ch; color: var(--quiet); font-family: var(--text-face); font-size: .875rem; line-height: 1.53; text-align: start; }
 .paper-body .ltx_caption:not(:first-child) { margin-block-start: .65rem; }
 .paper-body .ltx_caption:not(:last-child) { margin-block-end: .6rem; }
-.paper-body .ltx_caption > .ltx_tag { color: var(--ink); font-weight: 600; }
+:is(.paper-body .ltx_caption, [data-figure-caption]) > .ltx_tag { color: var(--ink); font-weight: 600; }
 .paper-body .ltx_flex_figure { display: flex; flex-wrap: wrap; gap: 1rem; }
 .paper-body .ltx_flex_cell { flex: 1 1 12rem; min-width: 0; }
 .paper-body .ltx_flex_size_1 { flex-basis: 100%; }
@@ -80,7 +81,7 @@
 .paper-body :is(.ltx_tabular, .ltx_eqn_table) .ltx_align_left { text-align: start; }
 .paper-body :is(.ltx_tabular, .ltx_eqn_table) .ltx_align_center { text-align: center; }
 .paper-body :is(.ltx_tabular, .ltx_eqn_table) .ltx_align_right { text-align: end; }
-.paper-body math { font-family: "STIX Two Math", "Cambria Math", math; }
+:is(.paper-body, [data-figure-caption]) math { font-family: "STIX Two Math", "Cambria Math", math; }
 .paper-body .ltx_eqn_table { width: max-content; min-width: 100%; margin: .7rem 0; border-collapse: collapse; }
 .paper-body .ltx_eqn_cell { padding: .15em 0; text-align: center; vertical-align: middle; }
 .paper-body .ltx_eqn_cell math[display="block"] { width: max-content; margin-inline: auto; }

@@ -1,5 +1,5 @@
 {{- /* Runs before first paint: applies a saved light or dark choice and tints the browser chrome to match.
-       "entrance" lets a page's opening animation play once per visit. "wall" starts the chrome in the haze
+       "entrance" lets a page's opening animation play once per visit, for a visitor arriving from elsewhere. "wall" starts the chrome in the haze
        of the front page's wall on small screens, where the wall is what lies under it. */ -}}
 {{- if .wall }}
 <meta name="theme-color" content="#8ba8d0" media="(max-width: 56rem) and (prefers-color-scheme: light)" data-light="#8ba8d0" data-dark="#294368">
@@ -18,10 +18,29 @@
       }
     }
   } catch { /* Use system appearance when storage is unavailable. */ }
+  // In-page jumps glide once the reader has pressed something; the browser's own scrolling on arrival stays immediate.
+  for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => { document.documentElement.dataset.glide = ""; }, { once: true, capture: true });
+  // A paper's figure is carried to the next page only when most of it is in view at both ends, with nothing open
+  // over it. Otherwise it fades with its page rather than flying in from off-screen or out from under an enlargement.
+  {
+    const carry = event => {
+      if (!event.viewTransition) return;
+      const covered = Boolean(document.querySelector("dialog[open]"));
+      for (const figure of document.querySelectorAll('img[style*="view-transition-name"]')) {
+        const box = figure.getBoundingClientRect();
+        const seen = Math.min(box.bottom, innerHeight) - Math.max(box.top, 0);
+        figure.toggleAttribute("data-fades", covered || seen <= box.height / 2);
+      }
+    };
+    addEventListener("pageswap", carry);
+    addEventListener("pagereveal", carry);
+  }
   {{- if .entrance }}
   try {
-    if (sessionStorage.getItem("entered")) document.documentElement.dataset.entered = "";
-    else sessionStorage.setItem("entered", "1");
+    // Coming from another page of the site, the visitor is already in: the page simply fades in. Sent to a section,
+    // they find it there.
+    if (sessionStorage.getItem("entered") || document.referrer.startsWith(location.origin + "/") || location.hash) document.documentElement.dataset.entered = "";
+    sessionStorage.setItem("entered", "1");
   } catch { /* Without storage the entrance simply plays again. */ }
   {{- end }}
 </script>

@@ -22,9 +22,14 @@
       updateThemeButton();
     }
     theme.addEventListener("click", () => {
-      if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return switchTheme();
-      // The whole page changes as one picture; nothing is carried on its own.
+      // The whole page changes as one picture (style.css).
       root.dataset.switching = "";
+      if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        switchTheme();
+        document.body.offsetWidth; // The new colours are set before easing returns.
+        delete root.dataset.switching;
+        return;
+      }
       document.startViewTransition(switchTheme).finished.finally(() => delete root.dataset.switching);
     });
     system.addEventListener("change", updateThemeButton);
@@ -227,26 +232,94 @@
       zoom.textContent = "Fit image";
     });
   }
+  // As on the front page, a figure grows out of its place in the paper and returns to it. The preview already on the
+  // page sets the enlargement's size at once; the original takes its place when it has arrived.
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
   let opener;
+  let motion = null;
+  let closing = false;
+  function animateFigure(thumb, returning = false) {
+    if (still.matches || typeof dialog.animate !== "function") return null;
+    const frame = dialog.getBoundingClientRect();
+    const full = image.getBoundingClientRect();
+    if (!thumb.width || !thumb.height || !full.width || !full.height) return null;
+    const left = full.left - frame.left;
+    const top = full.top - frame.top;
+    const scale = thumb.width / full.width;
+    const small = {
+      transform: `translate(${thumb.left - frame.left - left * scale}px, ${thumb.top - frame.top - top * scale}px) scale(${scale})`,
+      clipPath: `inset(${top}px ${frame.width - left - full.width}px ${frame.height - top - full.height}px ${left}px)`,
+      opacity: 0
+    };
+    const large = { transform: "none", clipPath: "inset(-6rem)", opacity: 1 };
+    const handoff = { offset: returning ? .95 : .05, opacity: 1 };
+    return dialog.animate(returning ? [large, handoff, small] : [small, handoff, large], {
+      duration: returning ? 280 : 350,
+      easing: returning ? "cubic-bezier(.30,.08,.28,1)" : "cubic-bezier(.24,.08,.20,1)",
+      fill: "both"
+    });
+  }
+  function clearMotion() {
+    motion?.cancel();
+    motion = null;
+  }
+  function closeFigure() {
+    if (!dialog.open || closing) return;
+    closing = true;
+    dialog.setAttribute("data-closing", "");
+    if (motion) {
+      // Closed before it had begun to open, it simply goes.
+      if (!motion.currentTime) return dialog.close();
+      motion.reverse();
+    } else {
+      const thumbnail = opener?.querySelector("img");
+      // An enlargement that has been zoomed into no longer matches its figure: it simply fades.
+      if (thumbnail && !stage?.hasAttribute("data-enlarged")) motion = animateFigure(thumbnail.getBoundingClientRect(), true);
+      else if (!still.matches && typeof dialog.animate === "function") motion = dialog.animate({ opacity: [1, 0] }, { duration: 180, easing: "ease-in", fill: "both" });
+    }
+    if (motion) motion.onfinish = () => dialog.close();
+    else dialog.close();
+  }
   const article = paper.closest(".reader-article") || paper;
   article.addEventListener("click", event => {
     const link = event.target.closest("a[data-figure-zoom]");
-    if (!link || !ordinaryClick(event)) return;
+    if (!link || !ordinaryClick(event) || dialog.open) return;
     event.preventDefault();
+    clearMotion();
+    closing = false;
+    dialog.removeAttribute("data-closing");
     opener = link;
-    image.alt = link.querySelector("img")?.alt || "Enlarged figure";
-    image.src = link.href;
+    const thumbnail = link.querySelector("img");
+    const thumb = thumbnail?.getBoundingClientRect();
+    image.alt = thumbnail?.alt || "Enlarged figure";
+    image.src = (thumbnail?.naturalWidth && thumbnail.currentSrc) || link.href;
+    if (image.src !== link.href) {
+      const full = new Image();
+      full.src = link.href;
+      full.decode().then(() => { if (opener === link) image.src = link.href; }, () => {});
+    }
     if (original) original.href = link.href;
     const figure = link.closest("figure");
     if (caption) {
-      const selector = figure?.classList.contains("overview-figure") ? "figcaption > span" : "figcaption";
-      caption.textContent = figure?.querySelector(selector)?.textContent.trim() || "";
+      // The caption comes along as the paper sets it, formulas and all. A copy keeps no ids and leads nowhere.
+      const source = figure?.querySelector(figure.classList.contains("overview-figure") ? "figcaption > span" : "figcaption");
+      const copy = source?.cloneNode(true);
+      copy?.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
+      copy?.querySelectorAll("a[href]").forEach(node => node.removeAttribute("href"));
+      caption.replaceChildren(...(copy?.childNodes ?? []));
     }
     fitFigure();
+    root.style.setProperty("--scrollbar", `${innerWidth - root.clientWidth}px`);
     dialog.showModal();
     close.focus({ preventScroll: true });
+    if (thumb) motion = animateFigure(thumb);
+    if (motion) motion.onfinish = clearMotion;
   });
-  close.addEventListener("click", () => dialog.close());
+  close.addEventListener("click", closeFigure);
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    closeFigure();
+  });
   function onBackdrop(event) {
     if (event.target !== dialog) return false;
     const box = dialog.getBoundingClientRect();
@@ -255,12 +328,20 @@
   let pressedBackdrop = false;
   dialog.addEventListener("pointerdown", event => { pressedBackdrop = event.isPrimary && onBackdrop(event); });
   dialog.addEventListener("click", event => {
-    if (pressedBackdrop && onBackdrop(event)) dialog.close();
+    if (pressedBackdrop && onBackdrop(event)) closeFigure();
     pressedBackdrop = false;
   });
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
+    clearMotion();
+    dialog.removeAttribute("data-closing");
+    closing = false;
     if (document.activeElement === document.body) opener?.focus({ preventScroll: true });
     opener = null;
+  });
+  still.addEventListener("change", () => {
+    if (!still.matches || !motion) return;
+    clearMotion();
+    if (closing) dialog.close();
   });
 })();
