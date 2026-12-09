@@ -1,0 +1,3 @@
+{{- /* The tab shows the portrait small; a phone's home screen or a browser's start page asks for it larger. */ -}}
+<link rel="icon" href="{{ "assets/icon.png" | relURL }}" type="image/png">
+{{ with site.Home.Params.profile.portrait }}{{ with resources.Get . }}<link rel="apple-touch-icon" href="{{ (.Resize "180x180 png").RelPermalink }}">{{ end }}{{ end }}

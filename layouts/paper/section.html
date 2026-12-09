@@ -28,7 +28,7 @@
         {{ else }}{{ with .project }}
         <a class="primary" href="{{ . }}" aria-label="{{ $paper.short_name }} project page">Project page<svg class="icon outward" aria-hidden="true"><use href="#outward"/></svg></a>
         {{ end }}{{ end }}
-        {{ with (.url | default .pdf) }}<a href="{{ . }}" aria-label="View the {{ $paper.short_name }} paper">Paper</a>{{ end }}
+        {{ with (.url | default .pdf) }}{{ if strings.Contains . "arxiv.org" }}<a href="{{ . }}" aria-label="{{ $paper.short_name }} on arXiv">arXiv</a>{{ else }}<a href="{{ . }}" aria-label="View the {{ $paper.short_name }} paper">Paper</a>{{ end }}{{ end }}
         {{ with .code }}<a href="{{ . }}" aria-label="{{ $paper.short_name }} source code">Code</a>{{ end }}
       </div>
     </article>

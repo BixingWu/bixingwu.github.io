@@ -33,6 +33,7 @@
 .paper-body .ltx_p:has(math), .paper-body .ltx_listingline { overflow-x: auto; }
 .paper-body .ltx_ref { overflow-wrap: anywhere; }
 .paper-body cite { font-style: normal; white-space: nowrap; }
+.paper-body .ltx_nobreak { white-space: nowrap; }
 .paper-body .ltx_font_bold { font-weight: 650; }
 .paper-body .ltx_font_medium { font-weight: 400; }
 .paper-body .ltx_font_italic { font-style: italic; }

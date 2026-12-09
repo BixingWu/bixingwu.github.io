@@ -240,6 +240,16 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
   .figure-toolbar { gap: .9rem; padding: .5rem .8rem; }
   nav { --link-pad: .55rem; }
 }
+/* Where a row of links would leave its last one alone on a second line, it breaks after the one to follow
+   instead, and the rest share the next line. Five links stop fitting first, four only on the narrowest phones. */
+@media (width < 26rem) {
+  .resources:has(> :nth-child(5))::after { content: ""; order: 1; flex-basis: 100%; }
+  .resources:has(> :nth-child(5)) > :not(.primary) { order: 2; }
+}
+@media (width < 22rem) {
+  .resources:has(> :nth-child(4))::after { content: ""; order: 1; flex-basis: 100%; }
+  .resources:has(> :nth-child(4)) > :not(.primary) { order: 2; }
+}
 @media (max-width: 29rem) {
   .site-bar .home-link { display: none; }
   .tools, nav { flex: 1; }
@@ -247,6 +257,10 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
 }
 @media (max-width: 21rem) {
   :root { --gutter: .9rem; }
+  /* A paper's trail draws in before it gives up the paper's name. */
+  .page-bar > .wrap { gap: .5rem; }
+  .crumbs { gap: .4rem; }
+  .page-bar .home-link { font-size: 1.25rem; }
   nav { --link-pad: .32rem; }
   nav a { font-size: .8125rem; }
   .profile-links { gap: 0 1.05rem; }
