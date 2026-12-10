@@ -8,16 +8,23 @@
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" data-light="#fbfaf7" data-dark="#0b0d13">
 <meta name="theme-color" content="#0b0d13" media="(prefers-color-scheme: dark)" data-light="#fbfaf7" data-dark="#0b0d13">
 <script>
-  try {
-    const appearance = localStorage.getItem("appearance");
-    if (appearance === "dark" || appearance === "light") {
-      document.documentElement.dataset.theme = appearance;
-      for (const tint of document.querySelectorAll('meta[name="theme-color"]')) {
-        tint.content = tint.dataset[appearance];
-        tint.media = tint.media.includes("max-width") ? "(max-width: 56rem)" : "";
-      }
-    }
-  } catch { /* Use system appearance when storage is unavailable. */ }
+  {
+    const applyAppearance = () => {
+      try {
+        const appearance = localStorage.getItem("appearance");
+        if (appearance === "dark" || appearance === "light") {
+          document.documentElement.dataset.theme = appearance;
+          for (const tint of document.querySelectorAll('meta[name="theme-color"]')) {
+            tint.content = tint.dataset[appearance];
+            tint.media = tint.media.includes("max-width") ? "(max-width: 56rem)" : "";
+          }
+        }
+      } catch { /* Use system appearance when storage is unavailable. */ }
+    };
+    applyAppearance();
+    // A page readied ahead of the visit (speculation.html) takes up any change of appearance made while it waited.
+    if (document.prerendering) document.addEventListener("prerenderingchange", applyAppearance, { once: true });
+  }
   // In-page jumps glide once the reader has pressed something; the browser's own scrolling on arrival stays immediate.
   for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => { document.documentElement.dataset.glide = ""; }, { once: true, capture: true });
   // A paper's figure is carried to the next page only when most of it is in view at both ends, with nothing open
@@ -42,5 +49,23 @@
     if (sessionStorage.getItem("entered") || document.referrer.startsWith(location.origin + "/") || location.hash) document.documentElement.dataset.entered = "";
     sessionStorage.setItem("entered", "1");
   } catch { /* Without storage the entrance simply plays again. */ }
+  // The entrance waits for what it shows: the words for their type, the painting for its picture (style.css). Whatever
+  // is not ready a moment after the page first appears goes on without it.
+  if (!("entered" in document.documentElement.dataset) && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    const root = document.documentElement;
+    const waiting = new Set(["type", "art"]);
+    const ready = part => {
+      waiting.delete(part);
+      if (waiting.size) root.dataset.waiting = [...waiting].join(" ");
+      else delete root.dataset.waiting;
+    };
+    root.dataset.waiting = "type art";
+    addEventListener("DOMContentLoaded", () => {
+      Promise.all(["1em Newsreader", "1em Geist"].map(font => document.fonts.load(font))).finally(() => ready("type"));
+      const art = document.querySelector(".portrait");
+      (art ? art.decode() : Promise.resolve()).catch(() => {}).finally(() => ready("art"));
+    });
+    requestAnimationFrame(() => setTimeout(() => { ready("type"); ready("art"); }, 600));
+  }
   {{- end }}
 </script>

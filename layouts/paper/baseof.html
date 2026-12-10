@@ -28,10 +28,11 @@
   {{ end }}
   {{ partial "icons.html" . }}
   {{ partial "fonts.html" . }}
-  {{ with resources.Get "style.css" | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
-  {{ with resources.Get "assets/paper-reader.css" | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
-  {{ if .IsPage }}{{ with resources.Get "assets/paper-content.css" }}<link rel="stylesheet" href="{{ (. | fingerprint).RelPermalink }}">{{ end }}{{ end }}
-  {{ with resources.Get "assets/paper-reader.js" | fingerprint }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
+  {{ with resources.Get "style.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
+  {{ with resources.Get "assets/paper-reader.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
+  {{ if .IsPage }}{{ with resources.Get "assets/paper-content.css" }}<link rel="stylesheet" href="{{ (. | minify | fingerprint).RelPermalink }}">{{ end }}{{ end }}
+  {{ with resources.Get "assets/paper-reader.js" | minify | fingerprint }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
+  {{ partial "speculation.html" . }}
 </head>
 <body class="reader{{ if .IsPage }} reader-single{{ end }}">
   <a class="skip" href="#main">Skip to content</a>

@@ -26,9 +26,11 @@
   /* How much light that paper gives back; it follows --figure-paper. */
   --plate-tone: 1;
   --shade: light-dark(#13141440, #000000a6);
-  --text-face: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --text-face: "Geist", "Geist Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --display-face: var(--text-face);
-  --serif-face: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --serif-face: "Newsreader", "Newsreader Fallback", "Newsreader Fallback Noto", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  /* Titles set large wait for the type in a stand-in of their own (fonts.html). */
+  --serif-display-face: "Newsreader", "Newsreader Display Fallback", "Newsreader Display Fallback Noto", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --mono-face: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   --measure: clamp(64rem, 80vw, 75rem);
   --gutter: clamp(1.25rem, 4.4vw, 4.5rem);
@@ -98,7 +100,7 @@ nav:not([data-marker]) a[aria-current]::after { left: var(--link-pad); right: va
 .crumbs > a:not(.home-link):is(:hover, :focus-visible), .crumbs > [aria-current] { color: var(--bar-ink); }
 .crumbs > [aria-current] { overflow: hidden; text-overflow: ellipsis; }
 .crumbs > span[aria-hidden] { color: var(--faint); }
-.page-title { font: 400 clamp(2.9rem, 6.3vw, 5.6rem)/.98 var(--serif-face); letter-spacing: -.022em; }
+.page-title { font: 400 clamp(2.9rem, 6.3vw, 5.6rem)/.98 var(--serif-display-face); letter-spacing: -.022em; }
 
 /* Cover. A wall in the haze of the one colour runs off the left edge of the page, and the painting hangs
    on it. Beside it, in black: the name, then the work, stated once and large. */
@@ -109,7 +111,7 @@ nav:not([data-marker]) a[aria-current]::after { left: var(--link-pad); right: va
 .portrait-mount { width: min(100% - 2.25rem, var(--art-width)); border: .5rem solid var(--mat); background: var(--mat); box-shadow: 0 1px 2px color-mix(in srgb, var(--wall-shade) 40%, transparent), 0 18px 30px -18px var(--wall-shade), 0 44px 60px -40px var(--wall-shade); }
 .portrait { display: block; width: 100%; height: auto; }
 .cover-text { align-self: center; padding-block: calc(var(--bar-height) + var(--air) - .6rem) var(--air); }
-.cover h1 { font: 400 clamp(3.7rem, 8.1vw, 7.25rem)/.94 var(--serif-face); letter-spacing: -.024em; }
+.cover h1 { font: 400 clamp(3.7rem, 8.1vw, 7.25rem)/.94 var(--serif-display-face); letter-spacing: -.024em; }
 /* Both the i-dots above cap height and the descender below baseline need room inside the entrance mask. */
 .cover h1 { overflow: hidden; padding: .15em .04em .22em; margin: -.15em -.04em -.22em; }
 .cover h1 > span { display: block; }
@@ -129,7 +131,8 @@ nav:not([data-marker]) a[aria-current]::after { left: var(--link-pad); right: va
 main, main section { scroll-margin-top: calc(var(--bar-height) + env(safe-area-inset-top) + .5rem); }
 
 /* Sections open under a full rule, as in a journal. Entries below are parted by hairlines. */
-.works > h2, .experience > h2, #figure-dialog-title { font-family: var(--serif-face); font-weight: 400; }
+.works > h2, .experience > h2 { font-family: var(--serif-display-face); font-weight: 400; }
+#figure-dialog-title { font-family: var(--serif-face); font-weight: 400; }
 .works > h2, .experience > h2 { position: relative; padding-block: clamp(1rem, 1.6vw, 1.25rem) clamp(.3rem, .9vw, .7rem); font-size: clamp(2.05rem, 3.3vw, 2.75rem); line-height: 1.06; letter-spacing: -.018em; }
 .works > h2::before, .experience > h2::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--ink); transform-origin: left; }
 .works { padding-top: clamp(3.4rem, 6.2vw, 5.4rem); }
@@ -289,8 +292,9 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
 img[data-fades] { view-transition-name: none !important; }
 @media (prefers-reduced-motion: no-preference) {
   /* Jumps the reader asks for glide. The browser's own (putting a page back where it was, opening at a section)
-     are immediate: the scripts set this only once the reader has pressed something. */
-  :root[data-glide] { scroll-behavior: smooth; }
+     are immediate: the scripts set this only once the reader has pressed something. While a paper is still being
+     set (paper-content.css) a jump is made at once: a glide would aim before the passages it crosses are set. */
+  :root[data-glide]:not([data-deferred]) { scroll-behavior: smooth; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; animation-timing-function: cubic-bezier(.32,0,.2,1); }
   ::view-transition { pointer-events: none; }
   /* The carried figure keeps the tone of its paper while it travels, so it reads the same in the dark.
@@ -326,6 +330,10 @@ img[data-fades] { view-transition-name: none !important; }
   :root:not([data-entered]) .bio { animation-delay: .44s; }
   :root:not([data-entered]) .profile-links { animation-delay: .54s; }
   :root:not([data-entered]) .cover + .wrap { animation: set-in .9s var(--out) .62s backwards; }
+  /* Each waits at its first frame until what it shows has arrived; the wall is drawn meanwhile (appearance.html). */
+  :root[data-waiting~="type"] .cover h1 > span, :root[data-waiting~="type"] .role, :root[data-waiting~="type"] .bio,
+  :root[data-waiting~="type"] .profile-links, :root[data-waiting~="type"] .cover + .wrap,
+  :root[data-waiting~="art"] .portrait-mount { animation-play-state: paused; }
   @keyframes draw-wall { from { scale: 1 0; } }
   @keyframes hang { from { opacity: 0; translate: 0 -.75rem; } }
   /* Down by its own line, the mask's lower margin and the height capitals rise above the line, so not a stroke shows. */

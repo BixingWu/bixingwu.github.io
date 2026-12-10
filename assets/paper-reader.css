@@ -3,7 +3,7 @@
 /* A paper reads at its own, narrower measure. The bar above keeps the site's, so it stays still between pages. */
 .reader-single main { --measure: clamp(56rem, 74vw, 62.5rem); --span: min(var(--measure), calc(100% - 2 * var(--edge))); }
 .paper-lead { padding-block: clamp(2.6rem, 5.4vw, 4.6rem) clamp(1.7rem, 3.2vw, 2.5rem); }
-.paper-lead h1 { max-width: 21em; margin: .7rem 0 clamp(1.3rem, 2.4vw, 1.9rem); color: var(--ink); font: 400 clamp(2.15rem, 4.3vw, 3.75rem)/1.06 var(--serif-face); letter-spacing: -.021em; text-wrap: balance; }
+.paper-lead h1 { max-width: 21em; margin: .7rem 0 clamp(1.3rem, 2.4vw, 1.9rem); color: var(--ink); font: 400 clamp(2.15rem, 4.3vw, 3.75rem)/1.06 var(--serif-display-face); letter-spacing: -.021em; text-wrap: balance; }
 .paper-lead h1 span { white-space: nowrap; }
 .paper-byline { display: flex; flex-wrap: wrap; gap: .2rem 1rem; color: var(--ink); font-size: 1rem; line-height: 1.5; }
 .paper-byline strong { font-weight: 600; }
@@ -99,7 +99,9 @@
     box-shadow: 0 1px 0 var(--rule), 0 22px 30px -22px var(--shade);
     overscroll-behavior: contain;
   }
-  .reader:has(.interactive-contents) :is(.paper-body [id], #cite) { scroll-margin-top: 3.9rem; }
+  /* Jumps clear the contents bar held at the top. Asked once of the page rather than of every anchor in it,
+     which keeps a long paper quick to style. */
+  :root:has(#paper-contents.interactive-contents) { scroll-padding-top: 2.75rem; }
   #paper-contents li a, #paper-contents .contents-appendices summary { min-height: 2.5rem; padding: .65rem .2rem .65rem .95rem; }
   #paper-contents .contents-appendices li a { padding-left: 1.85rem; }
   .paper-body a.paragraph-link { left: calc(0px - var(--edge) + .05rem); width: calc(var(--edge) - .15rem); }

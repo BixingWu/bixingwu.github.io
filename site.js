@@ -52,6 +52,7 @@ toggle.addEventListener("click", () => {
 });
 updateToggle();
 systemTheme.addEventListener("change", updateToggle);
+document.addEventListener("prerenderingchange", updateToggle);
 
 const nav = document.querySelector("nav");
 const links = Array.from(nav.querySelectorAll("a"));
@@ -320,7 +321,29 @@ if (dialog && typeof dialog.showModal === "function") {
     else dialog.close();
   }
 
+  // The enlargement is drawn from whichever size fills it on this screen (the original on a sharp, wide one); the
+  // original itself stays a press away. It is fetched once the visitor shows they mean to open the figure (a moment's
+  // hover or focus, or the press of a mouse), so it is sharp by the time it has grown into place. A finger is not
+  // read this way: it lands on a figure as often to scroll past it as to open it.
+  const figureSizes = "min(71rem, 100vw - 2rem)";
+  const fetched = new WeakSet();
+  function fetchAhead(link) {
+    if (fetched.has(link)) return;
+    fetched.add(link);
+    const ahead = new Image();
+    if (link.dataset.srcset) { ahead.sizes = figureSizes; ahead.srcset = link.dataset.srcset; }
+    ahead.src = link.href;
+  }
+  const frugal = Boolean(navigator.connection?.saveData);
+  let intent = 0;
   document.querySelectorAll(".figure-link").forEach(link => {
+    const soon = () => { clearTimeout(intent); if (!frugal) intent = setTimeout(() => fetchAhead(link), 200); };
+    const never = () => clearTimeout(intent);
+    link.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") soon(); });
+    link.addEventListener("focus", soon);
+    link.addEventListener("pointerleave", never);
+    link.addEventListener("blur", never);
+    link.addEventListener("pointerdown", event => { if (event.pointerType === "mouse") fetchAhead(link); });
     link.addEventListener("click", event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
@@ -335,6 +358,8 @@ if (dialog && typeof dialog.showModal === "function") {
       image.height = Number(thumbnail.getAttribute("height")) || thumbnail.naturalHeight;
       original.style.backgroundImage = `url("${thumbnail.currentSrc || thumbnail.src}")`;
       image.style.visibility = "hidden";
+      if (link.dataset.srcset) { image.sizes = figureSizes; image.srcset = link.dataset.srcset; }
+      else image.removeAttribute("srcset");
       image.src = link.href;
       if (image.complete && image.naturalWidth) revealOriginal();
       image.alt = thumbnail.alt;

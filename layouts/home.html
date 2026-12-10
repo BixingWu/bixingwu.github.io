@@ -17,8 +17,9 @@
   <meta property="og:image:alt" content="{{ $profile.portrait_alt }}">
   {{ partial "icons.html" . }}
   {{ partial "fonts.html" . }}
-  {{ with resources.Get "style.css" | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
-  {{ with resources.Get "site.js" | fingerprint }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
+  {{ with resources.Get "style.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
+  {{ with resources.Get "site.js" | minify | fingerprint }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
+  {{ partial "speculation.html" . }}
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -87,6 +88,7 @@
         {{ $webPaper := .page }}
         {{ $name := .short_name }}
         {{ $preview := .figure }}
+        {{ $full := .figure }}
         {{ $sources := slice }}
         {{ $width := .figure_width }}
         {{ $height := .figure_height }}
@@ -110,7 +112,7 @@
           <p class="venue{{ if findRE `(?i)arxiv|preprint|under review` .venue }} preprint{{ end }}">{{ .venue }}</p>
           <h3 class="paper-title" id="{{ $titleID }}"><a href="{{ $destination }}">{{ partial "paper-title.html" .title }}</a></h3>
           <figure class="paper-visual">
-            <a href="{{ .figure }}" class="figure-link" data-paper="{{ $name }}" data-label="{{ $name }} {{ $figureLabel }}"
+            <a href="{{ .figure }}" class="figure-link" data-paper="{{ $name }}" data-label="{{ $name }} {{ $figureLabel }}"{{ with $sources }} data-srcset="{{ delimit . ", " }}, {{ $full }} {{ $width }}w"{{ end }}
                data-source="{{ .figure_source | default $destination }}" data-source-label="{{ if $webPaper }}View in paper{{ else if .project }}Project page{{ else }}View paper{{ end }}"
                aria-label="Open full-size {{ $name }} {{ $figureLabel }}" aria-describedby="{{ $titleID }}-figure">
               <img class="paper-figure" id="{{ $titleID }}-figure" src="{{ $preview }}"

@@ -9,7 +9,9 @@
 .paper-body .ltx_title > .ltx_tag { margin-inline-end: .24em; }
 .paper-body .ltx_title_abstract { margin: 0 0 .55rem; font-size: 1.45rem; letter-spacing: -.012em; }
 .paper-body .ltx_p, .paper-native > p { margin: .66em 0; }
-.paper-body :is(p.ltx_p, .ltx_itemize, .ltx_enumerate), .paper-native > :is(p, ol, ul, blockquote) { max-inline-size: 72ch; }
+/* Measures are given in ems, the width of 72 (captions: 82) of the type's figures, so a line keeps its length while
+   the type is still on its way (fonts.html). */
+.paper-body :is(p.ltx_p, .ltx_itemize, .ltx_enumerate), .paper-native > :is(p, ol, ul, blockquote) { max-inline-size: 39.672em; }
 .paper-native > h2:first-child { margin-top: 0; }
 .paper-native img { max-width: 100%; height: auto; }
 .paper-native > table { display: block; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; margin-block: .9rem 1.7rem; }
@@ -51,7 +53,7 @@
 .paper-body .ltx_graphics { display: block; width: 100%; max-width: 100%; height: auto; margin-inline: auto; background: transparent; mix-blend-mode: multiply; }
 .paper-body figure > a[data-figure-zoom] { display: block; padding: clamp(.45rem, 1.3vw, .85rem); background: var(--figure-paper); box-shadow: 0 0 0 1px var(--rule); cursor: zoom-in; isolation: isolate; }
 .paper-body figure > a[data-figure-zoom]:is(:hover, :focus-visible) { box-shadow: 0 0 0 1px var(--rule-strong); }
-.paper-body .ltx_caption { max-inline-size: 82ch; color: var(--quiet); font-family: var(--text-face); font-size: .875rem; line-height: 1.53; text-align: start; }
+.paper-body .ltx_caption { max-inline-size: 54.365em; color: var(--quiet); font-family: var(--text-face); font-size: .875rem; line-height: 1.53; text-align: start; }
 .paper-body .ltx_caption:not(:first-child) { margin-block-start: .65rem; }
 .paper-body .ltx_caption:not(:last-child) { margin-block-end: .6rem; }
 :is(.paper-body .ltx_caption, [data-figure-caption]) > .ltx_tag { color: var(--ink); font-weight: 600; }
@@ -111,5 +113,20 @@
   }
   .native-table[data-row-labels] :is(th, td):first-child {
     min-inline-size: clamp(min(50vw, 9.75rem), 42vw, 10.75rem); max-inline-size: 11rem; overflow-wrap: break-word;
+  }
+}
+/* Opened at its start, a long paper sets what is in view and leaves the rest until the reader nears it, or until
+   paper-reader.js sets it while they are idle. Each block holds a likely height meanwhile. Only blocks that share no
+   margin with what lies outside them are left, so nothing moves as they are set, and a formula that runs past its
+   block still shows as far as before. Where the browser could not keep the reader's place while heights settle
+   (no scroll anchoring), the paper is set whole, as before. Each block is named on its own, which keeps the rules
+   quick to match against a long paper. */
+@supports (overflow-anchor: auto) and (content-visibility: auto) {
+  @media screen {
+    :root[data-deferred] .paper-body .ltx_p:not([data-set]) { content-visibility: auto; overflow-clip-margin: 1rem; contain-intrinsic-block-size: auto 6lh; }
+    :root[data-deferred] .paper-body .ltx_bibitem:not([data-set]) { content-visibility: auto; overflow-clip-margin: 1rem; contain-intrinsic-block-size: auto 5lh; }
+    :root[data-deferred] .paper-body figure:not([data-set]) { content-visibility: auto; overflow-clip-margin: 1rem; contain-intrinsic-block-size: auto 26rem; }
+    :root[data-deferred] .paper-body table.ltx_equation:not([data-set]) { content-visibility: auto; overflow-clip-margin: 1rem; contain-intrinsic-block-size: auto 2.75rem; }
+    :root[data-deferred] .paper-body table.ltx_equationgroup:not([data-set]) { content-visibility: auto; overflow-clip-margin: 1rem; contain-intrinsic-block-size: auto 4rem; }
   }
 }

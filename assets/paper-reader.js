@@ -33,6 +33,7 @@
       document.startViewTransition(switchTheme).finished.finally(() => delete root.dataset.switching);
     });
     system.addEventListener("change", updateThemeButton);
+    document.addEventListener("prerenderingchange", updateThemeButton);
     updateThemeButton();
     theme.hidden = false;
   }
@@ -102,6 +103,35 @@
         summary.focus();
       }
     });
+  }
+
+  // A paper opened at its start is set only as far as the reader has come (paper-content.css). The rest is set
+  // while they are idle, a few blocks at a time, so the page soon has its true length and the scroll bar its true
+  // size. It waits for the paper's type, which would otherwise set the whole paper over again as it arrives; the
+  // type for passages not yet set is asked for once the page has loaded, so it does not hold up what is in view.
+  // Until then a jump is made at once rather than glided (style.css).
+  if (root.hasAttribute("data-deferred")) {
+    const blocks = paper.querySelectorAll(".ltx_p, .ltx_bibitem, figure, table.ltx_equation, table.ltx_equationgroup");
+    const idle = window.requestIdleCallback || (callback => setTimeout(() => callback({ timeRemaining: () => 6 }), 40));
+    const askForType = () => new Promise(done => idle(() => {
+      // Formulas are set in their own face, and ask nothing of the paper's.
+      let text = "";
+      const walker = document.createTreeWalker(paper, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+        node => node.nodeName === "math" ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+      for (let node; (node = walker.nextNode());) if (node.nodeType === Node.TEXT_NODE) text += node.data;
+      document.fonts.load("1em Newsreader", text).then(done, done);
+    }));
+    let next = 0;
+    const setSome = deadline => {
+      while (next < blocks.length && deadline.timeRemaining() > 3) {
+        for (const end = Math.min(next + 12, blocks.length); next < end; next++) blocks[next].setAttribute("data-set", "");
+        void paper.offsetHeight; // Laid out here, in the idle time, rather than in the next frame.
+      }
+      if (next < blocks.length) return idle(setSome);
+      root.removeAttribute("data-deferred");
+      for (const block of blocks) block.removeAttribute("data-set");
+    };
+    addEventListener("load", () => askForType().then(() => document.fonts.ready).then(() => idle(setSome)));
   }
 
   function revealFragment() {
@@ -281,6 +311,28 @@
     else dialog.close();
   }
   const article = paper.closest(".reader-article") || paper;
+  // The original is fetched once the reader shows they mean to open a figure (a moment's hover or focus, or the press
+  // of a mouse), so it is there to take the preview's place as the enlargement grows. A finger is not read this way:
+  // it lands on a figure as often to scroll past it as to open it.
+  const fetched = new Set();
+  const fetchAhead = link => {
+    if (!link || fetched.has(link.href)) return;
+    fetched.add(link.href);
+    new Image().src = link.href;
+  };
+  const frugal = Boolean(navigator.connection?.saveData);
+  let intent = 0;
+  const soon = event => {
+    const link = event.target.closest?.("a[data-figure-zoom]");
+    clearTimeout(intent);
+    if (link && !frugal) intent = setTimeout(() => fetchAhead(link), 200);
+  };
+  article.addEventListener("pointerover", event => { if (event.pointerType === "mouse") soon(event); });
+  article.addEventListener("focusin", soon);
+  article.addEventListener("pointerout", () => clearTimeout(intent));
+  article.addEventListener("pointerdown", event => {
+    if (event.pointerType === "mouse") fetchAhead(event.target.closest?.("a[data-figure-zoom]"));
+  });
   article.addEventListener("click", event => {
     const link = event.target.closest("a[data-figure-zoom]");
     if (!link || !ordinaryClick(event) || dialog.open) return;

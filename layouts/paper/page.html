@@ -60,6 +60,9 @@
           <li><a href="#cite">Cite this paper</a></li>
         </ol>
       </details>
+      {{- /* On a phone the contents are a bar that opens on demand. Set so before anything is shown, the paper is
+             not pushed up into place once the page's script arrives. */}}
+      <script>{ const contents = document.getElementById("paper-contents"); contents.classList.add("interactive-contents"); if (matchMedia("(max-width: 54rem)").matches) contents.open = false; }</script>
     </aside>
     <div class="reader-article">
       <figure class="overview-figure">
@@ -69,6 +72,9 @@
         {{ end }}
         <figcaption><span>{{ $paper.short_name }} {{ $paper.figure_label | default "method overview" }}</span>{{ with .Params.overview_id }}<a href="#{{ . }}">View in context</a>{{ end }}</figcaption>
       </figure>
+      {{- /* Opened at its start, the paper may be set as the reader reaches it (paper-content.css). Put back where
+             the reader left it, or opened at a passage, it is set whole, so the page lands exactly there. */}}
+      <script>{ const arrival = performance.getEntriesByType?.("navigation")[0]?.type; if (arrival === "navigate" && !location.hash && CSS.supports("(overflow-anchor: auto) and (content-visibility: auto)")) document.documentElement.dataset.deferred = ""; }</script>
       <article class="paper-body{{ if .Params.publication }} paper-native{{ end }}" aria-label="{{ $paper.short_name }} full text">
         {{ if .Params.publication }}{{ .Content }}{{ else }}{{ with resources.Get (printf "%s/body.html" $assetDir) }}
           {{- /* A count and its sign (1×, 1.03×, 8×A6000) read as one word, as in the paper: a × that ends its formula is
