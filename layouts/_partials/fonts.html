@@ -1,6 +1,8 @@
 {{- /* Self-hosted type, so every device sets the page the same way. Newsreader speaks: the name, the statement,
        titles. Geist labels: navigation, authors, links. Files stay out of /assets/ and are published once,
-       under a content hash. Only the Latin romans are preloaded; italics and extended Latin load on use. */ -}}
+       under a content hash. Only the Latin romans are preloaded; italics and extended Latin load on use. Nothing
+       here is set lighter than Regular, so the files carry only Regular and heavier (tools/trim-fonts.py), about a
+       quarter less to fetch; asked for a lighter weight, they give Regular. */ -}}
 {{- $serif := resources.Get "assets/fonts/newsreader-latin.woff2" | fingerprint -}}
 {{- $serifItalic := resources.Get "assets/fonts/newsreader-latin-italic.woff2" | fingerprint -}}
 {{- $serifExt := resources.Get "assets/fonts/newsreader-latin-ext.woff2" | fingerprint -}}
@@ -24,12 +26,12 @@
 <link rel="preload" href="{{ $serif.RelPermalink }}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{ $sans.RelPermalink }}" as="font" type="font/woff2" crossorigin>
 <style>
-  @font-face { font-family: "Newsreader"; font-style: normal; font-weight: 200 800; font-display: swap; src: url("{{ $serif.RelPermalink }}") format("woff2"); unicode-range: {{ $latin | safeCSS }}; }
-  @font-face { font-family: "Newsreader"; font-style: italic; font-weight: 200 800; font-display: swap; src: url("{{ $serifItalic.RelPermalink }}") format("woff2"); unicode-range: {{ $latin | safeCSS }}; }
-  @font-face { font-family: "Newsreader"; font-style: normal; font-weight: 200 800; font-display: swap; src: url("{{ $serifExt.RelPermalink }}") format("woff2"); unicode-range: {{ $latinExt | safeCSS }}; }
-  @font-face { font-family: "Newsreader"; font-style: italic; font-weight: 200 800; font-display: swap; src: url("{{ $serifExtItalic.RelPermalink }}") format("woff2"); unicode-range: {{ $latinExt | safeCSS }}; }
-  @font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("{{ $sans.RelPermalink }}") format("woff2"); unicode-range: {{ $latin | safeCSS }}; }
-  @font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("{{ $sansExt.RelPermalink }}") format("woff2"); unicode-range: {{ $latinExt | safeCSS }}; }
+  @font-face { font-family: "Newsreader"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("{{ $serif.RelPermalink }}") format("woff2"); unicode-range: {{ $latin | safeCSS }}; }
+  @font-face { font-family: "Newsreader"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("{{ $serifItalic.RelPermalink }}") format("woff2"); unicode-range: {{ $latin | safeCSS }}; }
+  @font-face { font-family: "Newsreader"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("{{ $serifExt.RelPermalink }}") format("woff2"); unicode-range: {{ $latinExt | safeCSS }}; }
+  @font-face { font-family: "Newsreader"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("{{ $serifExtItalic.RelPermalink }}") format("woff2"); unicode-range: {{ $latinExt | safeCSS }}; }
+  @font-face { font-family: "Geist"; font-style: normal; font-weight: 400 900; font-display: swap; src: url("{{ $sans.RelPermalink }}") format("woff2"); unicode-range: {{ $latin | safeCSS }}; }
+  @font-face { font-family: "Geist"; font-style: normal; font-weight: 400 900; font-display: swap; src: url("{{ $sansExt.RelPermalink }}") format("woff2"); unicode-range: {{ $latinExt | safeCSS }}; }
   @font-face { font-family: "Newsreader Fallback"; font-weight: 100 449; src: {{ $times | safeCSS }}; size-adjust: 100%; ascent-override: 73.5%; descent-override: 26.5%; line-gap-override: 0%; unicode-range: {{ $serifCarries | safeCSS }}; }
   @font-face { font-family: "Newsreader Fallback"; font-weight: 450 599; src: {{ $times | safeCSS }}; size-adjust: 103.5%; ascent-override: 71%; descent-override: 25.6%; line-gap-override: 0%; unicode-range: {{ $serifCarries | safeCSS }}; }
   @font-face { font-family: "Newsreader Fallback"; font-weight: 600 900; src: local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Liberation Serif Bold"), local("LiberationSerif-Bold"); size-adjust: 100%; ascent-override: 73.5%; descent-override: 26.5%; line-gap-override: 0%; unicode-range: {{ $serifCarries | safeCSS }}; }
