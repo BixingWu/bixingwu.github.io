@@ -2,9 +2,9 @@
   <main id="main" class="wrap directory-main" tabindex="-1">
     <h1 class="page-title">{{ .Title }}</h1>
     {{ $projects := where (where .RegularPages "Params.project" "ne" nil) "Params.report_id" "ne" nil }}
-    {{ if $projects }}
-    <p class="directory-lead">Slides from our group meetings. Each project opens with the code or link shared by the presenter.</p>
-    <ul id="meeting-projects" aria-label="Projects">
+    {{ if or $projects .Params.private_pages }}
+    <p class="directory-lead">{{ .Params.lead | default "Slides from our group meetings. Each project opens with the code or link shared by the presenter." }}</p>
+    <ul id="meeting-projects" aria-label="{{ .Title }}">
       {{ range sort $projects "Params.project" }}
       <li>
         <a class="meeting-project" href="{{ .RelPermalink }}" data-report="{{ .Params.report_id }}">

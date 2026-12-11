@@ -6,10 +6,16 @@
 {{ if not $payload }}{{ errorf "Missing encrypted slide resource %s for %s" $filename .Path }}{{ end }}
 {{/* The page carries the name its entry has in the directory. */}}
 {{ $name := default .Title .Params.project }}
-{{ with site.GetPage "/GroupMeeting" }}
-  {{ range .Params.private_pages }}
-    {{ $entry := . }}
-    {{ with site.GetPage .path }}{{ if eq .RelPermalink $.RelPermalink }}{{ $name = $entry.name }}{{ end }}{{ end }}
+{{ $kind := cond $privatePage "Private page" "Private slides" }}
+{{ range slice "/GroupMeeting" "/Tools" }}
+  {{ with site.GetPage . }}
+    {{ range .Params.private_pages }}
+      {{ $entry := . }}
+      {{ with site.GetPage .path }}{{ if eq .RelPermalink $.RelPermalink }}
+        {{ $name = $entry.name }}
+        {{ with $entry.kind }}{{ $kind = . }}{{ end }}
+      {{ end }}{{ end }}
+    {{ end }}
   {{ end }}
 {{ end }}
 <main id="slides-gate" data-id="{{ $id }}" data-payload="{{ $payload.RelPermalink }}"{{ if $privatePage }} data-kind="project"{{ end }}>
@@ -18,7 +24,7 @@
     <div class="wrap directory-main">
       <h1 id="gate-title" class="page-title" {{ printf `style="view-transition-name: entry-%s"` $id | safeHTMLAttr }}>{{ $name }}</h1>
       <div class="gate-intro">
-        <p class="gate-kind"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path class="shackle" d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>{{ if $privatePage }}Private page{{ else }}Private slides{{ end }}</p>
+        <p class="gate-kind"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path class="shackle" d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>{{ $kind }}</p>
         <p class="directory-lead">{{ if $privatePage }}Enter the access code you were given, or paste the full share link.{{ else }}Enter the access code from the presenter, or paste the full share link.{{ end }}</p>
       </div>
       <form id="unlock-form" novalidate>
@@ -27,7 +33,7 @@
           <input id="access-key" type="password" placeholder="xxxx-xxxx-xxxx" aria-describedby="access-help unlock-status" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none" enterkeyhint="go" required disabled>
           <button id="toggle-code" type="button" aria-pressed="false" aria-label="Show the code" title="Show the code" hidden><svg class="icon" aria-hidden="true"><use href="#eye"/></svg></button>
         </div>
-        <button id="unlock-slides" type="submit" disabled>{{ if $privatePage }}Open project{{ else }}Open slides{{ end }}<svg class="icon" aria-hidden="true"><use href="#forward"/></svg></button>
+        <button id="unlock-slides" type="submit" disabled>{{ if $privatePage }}Open page{{ else }}Open slides{{ end }}<svg class="icon" aria-hidden="true"><use href="#forward"/></svg></button>
         <div id="unlock-progress" class="gate-progress" aria-hidden="true" hidden><span></span></div>
         <div class="gate-message">
           <p id="unlock-status" role="status" aria-live="polite"></p>

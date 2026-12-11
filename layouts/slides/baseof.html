@@ -65,6 +65,16 @@
     <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H5m6-6-6 6 6 6"/></symbol>
   </svg>
   {{- $directory := site.GetPage "/GroupMeeting" }}
+  {{- if .IsPage }}
+    {{- range slice "/GroupMeeting" "/Tools" }}
+      {{- with site.GetPage . }}
+        {{- $section := . }}
+        {{- range .Params.private_pages }}
+          {{- with site.GetPage .path }}{{ if eq .RelPermalink $.RelPermalink }}{{ $directory = $section }}{{ end }}{{ end }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
   <header class="page-bar meeting-bar">
     <div class="wrap">
       <div class="crumbs">
