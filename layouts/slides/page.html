@@ -18,7 +18,8 @@
     {{ end }}
   {{ end }}
 {{ end }}
-<main id="slides-gate" data-id="{{ $id }}" data-payload="{{ $payload.RelPermalink }}"{{ if $privatePage }} data-kind="project"{{ end }}>
+{{ $item := cond $privatePage (lower (strings.TrimPrefix "Private " $kind)) "slides" }}
+<main id="slides-gate" data-id="{{ $id }}" data-payload="{{ $payload.RelPermalink }}"{{ if $privatePage }} data-kind="project" data-item="{{ $item }}"{{ end }}>
   {{/* A locked page is set like the directory it is entered from: its name, what it is, and under a full rule one line to write the code on. */}}
   <section id="gate-heading" class="gate-sheet" aria-labelledby="gate-title">
     <div class="wrap directory-main">
@@ -33,7 +34,7 @@
           <input id="access-key" type="password" placeholder="xxxx-xxxx-xxxx" aria-describedby="access-help unlock-status" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none" enterkeyhint="go" required disabled>
           <button id="toggle-code" type="button" aria-pressed="false" aria-label="Show the code" title="Show the code" hidden><svg class="icon" aria-hidden="true"><use href="#eye"/></svg></button>
         </div>
-        <button id="unlock-slides" type="submit" disabled>{{ if $privatePage }}Open page{{ else }}Open slides{{ end }}<svg class="icon" aria-hidden="true"><use href="#forward"/></svg></button>
+        <button id="unlock-slides" type="submit" disabled>Open {{ $item }}<svg class="icon" aria-hidden="true"><use href="#forward"/></svg></button>
         <div id="unlock-progress" class="gate-progress" aria-hidden="true" hidden><span></span></div>
         <div class="gate-message">
           <p id="unlock-status" role="status" aria-live="polite"></p>

@@ -5,8 +5,8 @@
   gate.dataset.ready = "";
   const id = gate.dataset.id;
   const privatePage = gate.dataset.kind === "project";
-  const item = privatePage ? "project" : "presentation";
-  const documentName = privatePage ? "project" : "slides";
+  const item = gate.dataset.item || (privatePage ? "project" : "presentation");
+  const documentName = gate.dataset.item || (privatePage ? "project" : "slides");
   const heading = document.getElementById("gate-heading");
   const form = document.getElementById("unlock-form");
   const input = document.getElementById("access-key");
