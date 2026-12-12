@@ -72,7 +72,7 @@
         <a href="{{ $paper.figure | relURL }}" data-figure-zoom aria-label="Enlarge {{ $paper.short_name }} {{ $paper.figure_label | default "method overview" }}">
           <img {{ printf `style="view-transition-name: figure-%s"` ($paper.short_name | urlize) | safeHTMLAttr }}
                src="{{ $thumb.src }}" srcset="{{ with $thumb.srcset }}{{ . }}, {{ end }}{{ $large.RelPermalink }} {{ $large.Width }}w"
-               sizes="(max-width: 54rem) 92vw, 46rem" width="{{ .Width }}" height="{{ .Height }}" fetchpriority="high" alt="{{ $paper.figure_alt }}">
+               sizes="(max-width: 28rem) calc(100vw - 3.5rem), (max-width: 54rem) 88vw, 46rem" width="{{ .Width }}" height="{{ .Height }}" fetchpriority="high" alt="{{ $paper.figure_alt }}">
         </a>
         {{ end }}
         <figcaption><span>{{ $paper.short_name }} {{ $paper.figure_label | default "method overview" }}</span>{{ with .Params.overview_id }}<a href="#{{ . }}">View in context</a>{{ end }}</figcaption>
@@ -82,7 +82,8 @@
           {{- /* A count and its sign (1×, 1.03×, 8×A6000) read as one word, as in the paper: a × that ends its formula is
                  set tight, and where the converter made × a formula of its own, no line breaks between it and the count. */ -}}
           {{- $body := .Content | replaceRE `<mo\b([^>]*)>×</mo>((?:</mrow>)*<annotation)` `<mo lspace="0" rspace="0"${1}>×</mo>${2}` -}}
-          {{- $body | replaceRE `(?s)([\d.]*\d)(<math\b[^>]*alttext="\\times"[^>]*>.*?</math>)(\w*)` `<span class="ltx_nobreak">${1}${2}${3}</span>` | safeHTML -}}
+          {{- $body = $body | replaceRE `(?s)([\d.]*\d)(<math\b[^>]*alttext="\\times"[^>]*>.*?</math>)(\w*)` `<span class="ltx_nobreak">${1}${2}${3}</span>` -}}
+          {{- partial "paper-previews.html" (dict "page" $ "html" $body) -}}
         {{ else }}{{ errorf "Missing full text for %s" $.Title }}{{ end }}{{ end }}
       </article>
       <section id="cite" class="paper-citation" aria-labelledby="cite-heading">

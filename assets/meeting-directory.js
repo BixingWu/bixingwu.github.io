@@ -25,4 +25,7 @@ function refreshProjects() {
 }
 addEventListener("DOMContentLoaded", refreshProjects);
 addEventListener("pageshow", event => { if (event.persisted) refreshProjects(); });
-addEventListener("storage", refreshProjects);
+addEventListener("storage", event => {
+  // Notes and slide positions change frequently in other tabs.
+  if (event.key === null || event.key.startsWith("slides:access:")) refreshProjects();
+});

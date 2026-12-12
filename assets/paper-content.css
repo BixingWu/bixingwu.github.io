@@ -111,9 +111,11 @@
   .ltx_table .ltx_tabular:has(tr > :nth-child(5)) tr > th.ltx_th_row.ltx_align_left:first-child:not([colspan]) {
     position: sticky; inset-inline-start: 0; z-index: 1;
     background: var(--page); box-shadow: inset -1px -1px var(--rule), .35rem 0 var(--page);
+    /* Keep long model names from covering the values as the table moves past them. */
+    max-inline-size: max(9.5rem, 39vw); overflow-wrap: break-word;
   }
   .native-table[data-row-labels] :is(th, td):first-child {
-    min-inline-size: clamp(min(50vw, 9.75rem), 42vw, 10.75rem); max-inline-size: 11rem; overflow-wrap: break-word;
+    min-inline-size: clamp(min(50vw, 9.75rem), 42vw, 10.75rem); max-inline-size: 11rem;
   }
 }
 /* Opened at its start, a long paper sets what is in view and leaves the rest until the reader nears it, or until

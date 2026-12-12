@@ -3,9 +3,9 @@
 /* A paper reads at its own, narrower measure. The bar above keeps the site's, so it stays still between pages. */
 .reader-single main { --measure: clamp(56rem, 74vw, 62.5rem); --span: min(var(--measure), calc(100% - 2 * var(--edge))); }
 .paper-lead { padding-block: clamp(2.35rem, 5vw, 4.25rem) clamp(1.45rem, 2.8vw, 2.2rem); }
-.paper-lead h1 { max-width: 21em; margin: .85rem 0 clamp(1.25rem, 2.2vw, 1.7rem); color: var(--ink); font: 400 clamp(2.15rem, 4vw, 3.55rem)/1.09 var(--serif-display-face); letter-spacing: -.024em; text-wrap: balance; overflow-wrap: anywhere; }
+.paper-lead h1 { max-width: 21em; margin: .85rem 0 clamp(1.1rem, 2vw, 1.55rem); color: var(--ink); font: 400 clamp(1.78rem, 1.325rem + 2.36vw, 3.375rem)/1.11 var(--serif-display-face); letter-spacing: -.024em; text-wrap: balance; overflow-wrap: anywhere; }
 .paper-lead h1 span { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
-.paper-byline { display: flex; flex-wrap: wrap; gap: .3rem 1.05rem; color: var(--body); font-size: .97rem; line-height: 1.5; }
+.paper-byline { display: flex; flex-wrap: wrap; gap: .28rem 1rem; color: var(--body); font-size: 1rem; line-height: 1.55; }
 .paper-byline strong { font-weight: 600; }
 .paper-byline sup, .paper-affiliations sup { font-size: .68em; line-height: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .paper-byline sup { margin-left: .1rem; }
@@ -22,14 +22,17 @@
 
 .reader-layout { display: grid; grid-template-columns: clamp(10rem, 14.5vw, 11.75rem) minmax(0, 1fr); grid-template-areas: "contents article"; column-gap: clamp(2rem, 3.4vw, 3rem); align-items: start; border-top: 1px solid var(--rule); padding-top: clamp(1.5rem, 2.8vw, 2.2rem); }
 .reader-aside { grid-area: contents; position: sticky; top: 1.25rem; min-width: 0; }
-#paper-contents summary { display: list-item; list-style-position: inside; padding: 0 0 .65rem; color: var(--ink); font-size: .875rem; font-weight: 550; cursor: pointer; }
-#paper-contents summary::marker { font-size: .7em; color: var(--faint); }
+#paper-contents summary { display: flex; align-items: center; gap: .6rem; list-style: none; padding: 0 0 .65rem; color: var(--ink); font-size: .875rem; font-weight: 550; cursor: pointer; }
+#paper-contents summary::-webkit-details-marker { display: none; }
+#paper-contents summary::before { content: ""; flex: none; width: .43rem; height: .43rem; margin-left: .1rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: -45deg; }
+#paper-contents[open] > summary::before, #paper-contents details[open] > summary::before { rotate: 45deg; translate: .1rem -.08rem; }
+#paper-contents summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 /* A hairline runs down the list; the section being read is marked on it in blue. */
 #paper-contents ol { list-style: none; max-height: calc(100dvh - 5.8rem); overflow: auto; scrollbar-width: thin; margin: 0; padding: 0 .25rem .6rem 0; box-shadow: inset 1px 0 0 var(--rule); }
 #paper-contents ul { list-style: none; margin: 0; padding: 0; }
-#paper-contents li a, #paper-contents .contents-appendices summary { display: block; padding: .32rem 0 .32rem .8rem; border-left: 2px solid transparent; color: var(--quiet); font-size: .835rem; font-weight: 400; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
+#paper-contents li a, #paper-contents .contents-appendices summary { display: block; padding: .33rem 0 .33rem .8rem; border-left: 2px solid transparent; color: var(--quiet); font-size: var(--label-size); font-weight: 400; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
 #paper-contents li :focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
-#paper-contents .contents-appendices summary { display: list-item; list-style-position: inside; }
+#paper-contents .contents-appendices summary { display: flex; }
 #paper-contents .contents-appendices li a { padding-left: 1.65rem; }
 #paper-contents li a:is(:hover, :focus-visible) { color: var(--ink); text-decoration: none; }
 #paper-contents li a[aria-current="location"] { border-left-color: var(--blue); color: var(--blue); font-weight: 540; }
@@ -76,8 +79,8 @@
 #reader-figure [data-figure-caption] a { color: inherit; text-decoration: none; }
 
 /* The list of papers repeats the front page's entries, with a sentence on each in place of its authors. */
-.papers-index { padding-top: clamp(2.6rem, 6.2vw, 5.2rem); }
-.papers-index .page-title { margin-bottom: clamp(1.25rem, 2.8vw, 2rem); }
+.papers-index { padding-top: var(--index-air); }
+.papers-index .page-title { margin-bottom: clamp(.85rem, 1.4vw, 1.25rem); }
 .index-paper { grid-template-areas: "visual ." "visual venue" "visual title" "visual summary" "visual links" "visual ."; }
 .index-paper .figure-link { cursor: pointer; }
 .summary { grid-area: summary; max-width: 42em; margin-top: .6rem; color: var(--body); font-size: .96rem; line-height: 1.58; text-wrap: pretty; }
@@ -88,14 +91,12 @@
   .reader-aside { position: static; }
   .reader-aside:has(.interactive-contents) { position: sticky; top: 0; z-index: 3; }
   #paper-contents { border-block: 1px solid var(--rule); }
-  #paper-contents summary { padding: .85rem 0; }
+  #paper-contents > summary { min-height: 3rem; padding: .6rem 0; }
   #paper-contents ol { max-height: 47dvh; box-shadow: none; }
   #paper-contents.interactive-contents { position: relative; background: var(--page); }
-  .interactive-contents > summary { position: relative; min-height: 2.75rem; }
-  .interactive-contents > summary:focus-visible { outline-offset: -2px; }
+  #paper-contents summary:focus-visible { outline-offset: -2px; }
   .interactive-contents:not([open]) .contents-location {
-    position: absolute; inset-inline: 6rem .2rem; top: 50%; transform: translateY(-50%);
-    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: end;
+    margin-inline: auto .2rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: end;
     color: var(--quiet); font-size: .8125rem; font-weight: 400;
   }
   #paper-contents.interactive-contents[open] > ol {
@@ -105,8 +106,8 @@
   }
   /* Jumps clear the contents bar held at the top. Asked once of the page rather than of every anchor in it,
      which keeps a long paper quick to style. */
-  :root:has(#paper-contents.interactive-contents) { scroll-padding-top: 2.75rem; }
-  #paper-contents li a, #paper-contents .contents-appendices summary { min-height: 2.5rem; padding: .65rem .2rem .65rem .95rem; }
+  :root:has(#paper-contents.interactive-contents) { scroll-padding-top: calc(3rem + 2px); }
+  #paper-contents li a, #paper-contents .contents-appendices summary { min-height: 2.75rem; padding: .75rem .2rem .75rem .95rem; font-size: .875rem; }
   #paper-contents .contents-appendices li a { padding-left: 1.85rem; }
   .paper-body a.paragraph-link { left: calc(0px - var(--edge) + .05rem); width: calc(var(--edge) - .15rem); }
 }
@@ -119,8 +120,10 @@
 }
 @media (max-width: 32rem) {
   .paper-lead { padding-block: 1.9rem 1.1rem; }
-  .paper-lead h1 { font-size: clamp(1.88rem, 8.4vw, 2.6rem); }
-  .paper-byline { gap: .24rem .88rem; font-size: .93rem; }
+  .paper-lead h1 { line-height: 1.13; }
+  .paper-byline { display: block; font-size: var(--meta-size); line-height: 1.76; text-wrap: balance; }
+  .paper-byline span { display: inline-block; }
+  .paper-byline span:not(:last-child) { margin-right: .7rem; }
   .paper-body { font-size: 1.125rem; }
   #reader-figure { width: calc(100vw - 1rem); padding: .4rem .6rem .7rem; }
   .zoom-tools { gap: 0 1rem; inset-block-start: -.4rem; }
@@ -130,6 +133,7 @@
   .reader-resources { gap: 0 1rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  #paper-contents summary::before { transition: rotate .2s var(--out), translate .2s var(--out); }
   .paper-body a { transition: text-decoration-color .18s var(--ease), opacity .18s var(--ease); }
   :is(.reader-resources a, .cite-tools > *, .zoom-tools > *, #paper-contents li a, .overview-figure figcaption a, .reader-footer a) { transition: color .2s var(--ease), text-decoration-color .2s var(--ease), border-color .2s var(--ease); }
   :is(.overview-figure > a, .paper-body figure > a[data-figure-zoom]) { transition: box-shadow .25s var(--ease); }

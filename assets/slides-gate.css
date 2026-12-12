@@ -31,8 +31,7 @@ button:disabled { opacity: .65; cursor: wait; }
    settings of the name stay the same size on the way. */
 #gate-title { width: fit-content; max-width: 100%; margin-block: -.07em; padding-block: .07em; overflow-wrap: anywhere; text-wrap: balance; view-transition-class: entry-name; }
 .gate-intro { display: grid; grid-template-columns: var(--plate-width) minmax(0, 1fr); align-items: baseline; margin-top: clamp(1.3rem, 2.6vw, 2rem); }
-/* The introduction keeps the two lines the directory's has, so the rule under it stands where it stood there. */
-.gate-intro .directory-lead { min-height: 2lh; margin: 0 0 0 var(--column-gap); text-wrap: balance; }
+.gate-intro .directory-lead { margin: 0 0 0 var(--column-gap); text-wrap: balance; }
 .gate-kind .icon { width: .95rem; height: .95rem; margin-right: .5rem; vertical-align: -.13em; overflow: visible; }
 /* One row of the directory, waiting for its entry: what is asked on the left, the line to write it on, and the way in. */
 #unlock-form { --row-air: clamp(1.25rem, 2.2vw, 1.6rem); --code-size: clamp(1.5rem, 2.4vw, 2.05rem); position: relative; grid-template-columns: var(--plate-width) minmax(0, 1fr) auto; grid-template-rows: auto 1px auto; gap: 0; align-items: center; margin-top: clamp(2.3rem, 4.8vw, 3.8rem); }
@@ -61,8 +60,8 @@ button:disabled { opacity: .65; cursor: wait; }
 #unlock-slides:disabled { opacity: .55; }
 #unlock-form:has(#access-key:placeholder-shown) #unlock-slides { color: var(--ink); font-weight: 500; }
 .gate-progress { grid-area: 2 / 1 / auto / -1; align-self: end; position: relative; z-index: 2; height: 2px; margin: 0; overflow: hidden; }
-.gate-progress span { display: block; width: calc(var(--p, 0) * 100%); height: 100%; background: var(--blue); }
-.gate-progress[data-mode="busy"] span { width: 100%; opacity: .55; }
+.gate-progress span { display: block; height: 100%; background: var(--blue); transform-origin: left; transform: scaleX(var(--p, 0)); }
+.gate-progress[data-mode="busy"] span { transform: none; opacity: .55; }
 .gate-message { grid-area: 3 / 2; align-self: start; min-height: 3em; margin: .95rem 0 0 var(--column-gap); color: var(--quiet); font-size: .8125rem; line-height: 1.5; }
 .gate-message p { color: inherit; }
 #unlock-status:not(:empty) + #access-help { display: none; }
@@ -88,7 +87,7 @@ button:disabled { opacity: .65; cursor: wait; }
 }
 @media (max-width: 36rem) {
   .gate-intro { grid-template-columns: minmax(0, 1fr); row-gap: .7rem; }
-  .gate-intro .directory-lead { min-height: 0; margin-left: 0; }
+  .gate-intro .directory-lead { margin-left: 0; }
   /* What is asked takes the first line and the code the second; remembering and the way in share the last. */
   #unlock-form { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 1px auto auto; }
   .gate-label { grid-area: 1 / 1 / auto / -1; top: 0; padding-top: 1.1rem; }
@@ -106,21 +105,21 @@ button:disabled { opacity: .65; cursor: wait; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .gate-progress span { transition: width .18s linear; }
-  .gate-progress[data-mode="busy"] span { width: 36%; opacity: 1; animation: gate-sweep 1.15s ease-in-out infinite; }
+  .gate-progress[data-mode="load"] span { transition: transform .1s linear; }
+  .gate-progress[data-mode="busy"] span { opacity: 1; animation: gate-sweep 1.15s ease-in-out infinite; }
   .code-field.is-wrong #access-key { animation: gate-nudge .34s ease-in-out; }
   #slide-viewer.is-entering { animation: gate-reveal .42s ease-out; }
   #unlock-form::after, #toggle-code, #unlock-slides, #remember-code, #remember-code::before { transition: background-color .25s var(--ease), border-color .2s var(--ease), color .2s var(--ease), opacity .2s var(--ease); }
   #unlock-slides .icon { transition: translate .32s var(--expo); }
   #unlock-slides:is(:hover, :focus-visible):enabled .icon { translate: .25rem 0; }
-  @keyframes gate-sweep { from { transform: translateX(-105%); } to { transform: translateX(280%); } }
+  @keyframes gate-sweep { from { transform: translateX(-37%) scaleX(.36); } to { transform: translateX(101%) scaleX(.36); } }
   @keyframes gate-nudge { 22% { transform: translateX(-5px); } 55% { transform: translateX(4px); } 82% { transform: translateX(-2px); } }
   @keyframes gate-reveal { from { opacity: 0; } }
 
   /* Arriving on its own, the sheet is set as the directory is: the rule draws out from the margin and the line settles under it.
      Arriving from the directory the rule is already there; the name grows out of its entry and the rest settles after it. */
-  :root:not([data-arrived]) #unlock-form::before { animation: directory-rule .78s var(--expo) backwards; }
-  :root:not([data-arrived]) #unlock-form > *, :root:not([data-arrived]) #unlock-form::after { animation: directory-rise .48s var(--out) .05s backwards; }
+  :root:not([data-arrived]) #unlock-form::before { animation: directory-rule .48s var(--expo) backwards; }
+  :root:not([data-arrived]) #unlock-form > *, :root:not([data-arrived]) #unlock-form::after { animation: directory-rise .36s var(--out) backwards; }
   :root[data-arrived] #slides-gate:not([data-state="open"]) :is(.gate-intro, #unlock-form > *) { animation: gate-settle .55s var(--out) .3s backwards; }
   :root[data-arrived] #slides-gate:not([data-state="open"]) #unlock-form::after { animation: gate-settle .55s var(--out) .3s backwards; }
   /* The name crosses where the introduction stands; that waits until it has passed. */

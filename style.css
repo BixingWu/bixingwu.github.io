@@ -1,6 +1,7 @@
 /* Warm paper, soft black type. Blue marks actions and publication venues. */
 :root {
   color-scheme: light dark;
+  /* palette:start */
   --page: light-dark(#faf9f6, #141719);
   --raised: light-dark(#fff, #202428);
   --surface: light-dark(#efefeb, #202528);
@@ -14,8 +15,9 @@
   --sun: light-dark(#a8402b, #ffad99);
   --rule: color-mix(in srgb, var(--ink) 15%, transparent);
   --rule-strong: color-mix(in srgb, var(--ink) 35%, transparent);
-  --section-rule: color-mix(in srgb, var(--ink-blue) 48%, var(--page));
+  --section-rule: color-mix(in srgb, var(--ink) 26%, var(--page));
   --figure-paper: light-dark(#ffffff, #e7e9ee);
+  /* palette:end */
   /* How much light that paper gives back; it follows --figure-paper. */
   --plate-tone: 1;
   --shade: light-dark(#13141440, #000000a6);
@@ -29,6 +31,9 @@
   --edge: max(var(--gutter), env(safe-area-inset-left), env(safe-area-inset-right));
   --span: min(var(--measure), calc(100% - 2 * var(--edge)));
   --bar-height: 4.125rem;
+  --index-air: clamp(2.6rem, 6vw, 5rem);
+  --label-size: .875rem;
+  --meta-size: .9375rem;
   /* Two axes run down the page: plates hang on the left one, text on the right one. */
   --plate-width: 29%;
   --column-gap: clamp(1.6rem, 4.1vw, 3.9rem);
@@ -71,7 +76,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
 }
 .bar-inner, .tools, nav { display: flex; align-items: center; }
 .bar-inner { height: var(--bar-height); justify-content: space-between; }
-.home-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--blue); text-decoration: none; font-family: var(--serif-face); font-size: 1.45rem; line-height: 1; letter-spacing: -.014em; white-space: nowrap; }
+.home-link { display: inline-flex; align-items: center; min-height: 2.75rem; padding-top: .14em; color: var(--ink); text-decoration: none; font-family: var(--serif-face); font-size: 1.5rem; line-height: 1; letter-spacing: -.018em; white-space: nowrap; }
+.home-link:is(:hover, :focus-visible) { color: var(--blue); }
 .site-bar:not([data-pinned]) .home-link { visibility: hidden; }
 .tools { gap: .35rem; margin-left: auto; }
 nav { --link-pad: 1rem; position: relative; }
@@ -80,7 +86,7 @@ nav a[aria-current], nav a:is(:hover, :focus-visible) { color: var(--bar-ink); }
 nav a:hover, .home-link:hover { text-decoration: none; }
 /* One rule marks the place. It travels with the reader and with the pointer. */
 nav[data-marker]::before, nav:not([data-marker]) a[aria-current]::after { content: ""; position: absolute; bottom: .56rem; height: 1.5px; background: var(--bar-mark); pointer-events: none; }
-nav[data-marker]::before { left: calc(var(--mark-left) + var(--link-pad)); right: calc(var(--mark-right) + var(--link-pad)); }
+nav[data-marker]::before { left: 0; width: 100%; transform-origin: left; transform: translateX(var(--mark-left)) scaleX(var(--mark-scale)); }
 nav:not([data-marker]) a[aria-current]::after { left: var(--link-pad); right: var(--link-pad); }
 #theme-toggle { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -.85rem; padding: 0; border: 0; background: transparent; color: var(--bar-quiet); cursor: pointer; }
 #theme-toggle:hover { color: var(--bar-ink); }
@@ -90,35 +96,37 @@ nav:not([data-marker]) a[aria-current]::after { left: var(--link-pad); right: va
 /* Inner pages carry the name in the bar from the start, with the way back beside it. */
 .page-bar { position: relative; z-index: 3; height: calc(var(--bar-height) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); box-shadow: 0 1px 0 var(--rule); color: var(--bar-ink); }
 .page-bar > .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: var(--bar-height); }
-.crumbs { display: flex; align-items: center; gap: .7rem; min-width: 0; color: var(--bar-quiet); font-size: .875rem; line-height: 1.3; white-space: nowrap; }
-.crumbs > :is(a, span):not(.home-link) { position: relative; top: .1em; }
+.crumbs { display: flex; align-items: center; gap: .7rem; min-width: 0; color: var(--bar-quiet); font-size: var(--label-size); line-height: 1.3; white-space: nowrap; }
 .crumbs > a:not(.home-link) { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; text-decoration: none; }
 .crumbs > a:not(.home-link):is(:hover, :focus-visible), .crumbs > [aria-current] { color: var(--bar-ink); }
 .crumbs > [aria-current] { overflow: hidden; text-overflow: ellipsis; }
 .crumbs > span[aria-hidden] { color: var(--faint); }
-.page-title { font: 400 clamp(2.65rem, 5.4vw, 4.7rem)/1.07 var(--serif-display-face); letter-spacing: -.027em; word-spacing: .035em; text-wrap: balance; }
+.page-title { font: 400 clamp(2.3rem, 1.9rem + 3vw, 4.25rem)/1.08 var(--serif-display-face); letter-spacing: -.026em; word-spacing: .025em; text-wrap: balance; }
 
 /* One uninterrupted reading edge from the name to the publications. */
 .cover { --air: clamp(3rem, 5vw, 4.5rem); display: grid; grid-template-columns: minmax(0, 1fr) 31%; align-items: center; column-gap: 8%; padding-block: calc(var(--bar-height) + env(safe-area-inset-top) + var(--air)) 1rem; }
 .portrait { display: block; width: 100%; height: auto; }
-.cover h1 { font: 400 clamp(3.5rem, 6.1vw, 5.55rem)/1 var(--serif-display-face); letter-spacing: -.032em; word-spacing: .045em; }
-.role { margin-top: .7rem; font-size: .965rem; line-height: 1.5; color: var(--quiet); }
+.cover h1 { font: 400 clamp(3.5rem, 6vw, 5.375rem)/1 var(--serif-display-face); letter-spacing: -.03em; word-spacing: .055em; }
+.role { margin-top: .625rem; font-size: 1rem; line-height: 1.5; color: var(--quiet); }
 .role span { display: inline-block; max-width: 100%; }
-.bio { margin-top: clamp(1.35rem, 2vw, 1.8rem); max-width: 26em; font: 400 clamp(1.32rem, 1.8vw, 1.6rem)/1.42 var(--serif-face); letter-spacing: -.006em; color: var(--body); }
+.bio { margin-top: clamp(1.35rem, 2vw, 1.8rem); max-width: 26em; font: 400 clamp(1.32rem, .95rem + .7vw, 1.55rem)/1.46 var(--serif-face); letter-spacing: -.005em; color: var(--body); }
 .bio p { text-wrap: balance; }
 .bio p + p { margin-top: .6em; }
 /* Contact is set as running text: a line of quiet links, no furniture. */
 .profile-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.8rem; margin-top: clamp(.8rem, 1.5vw, 1.25rem); }
-.profile-links a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--blue); font-size: .95rem; font-weight: 525; white-space: nowrap; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: .34em; }
+.profile-links a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--blue); font-size: var(--meta-size); font-weight: 525; white-space: nowrap; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: .34em; }
 .profile-links a:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
 
-main, main section { scroll-margin-top: calc(var(--bar-height) + env(safe-area-inset-top) + .5rem); }
+main, main section, #top main a { scroll-margin-top: calc(var(--bar-height) + env(safe-area-inset-top) + .5rem); }
 
 /* The gap opens a section. Hairlines separate entries within it. */
 .works > h2, .experience > h2 { font-family: var(--serif-display-face); font-weight: 400; }
 #figure-dialog-title { font-family: var(--serif-face); font-weight: 400; }
 .works > h2, .experience > h2 { padding-bottom: .3rem; font-size: clamp(1.92rem, 2.85vw, 2.55rem); line-height: 1.1; letter-spacing: -.024em; text-wrap: balance; }
 .works { padding-top: clamp(3rem, 6.1vw, 5.5rem); }
+#works-heading a { display: inline-flex; align-items: center; gap: .22em; min-height: 2.75rem; margin-block: -.12em; color: inherit; text-decoration: none; }
+#works-heading .icon { flex: none; width: .52em; height: .52em; margin-top: -.12em; color: var(--quiet); stroke-width: 1.35; }
+#works-heading a:is(:hover, :focus-visible), #works-heading a:is(:hover, :focus-visible) .icon { color: var(--blue); }
 /* In the source each entry reads venue, title, figure, authors, links. Beside the plate the text is centred on it. */
 .paper { display: grid; grid-template-columns: var(--plate-width) minmax(0, 1fr); grid-template-rows: 1fr repeat(4, auto) 1fr; grid-template-areas: "visual ." "visual venue" "visual title" "visual authors" "visual links" "visual ."; column-gap: var(--column-gap); padding-block: clamp(1.7rem, 2.8vw, 2.4rem); }
 .paper + .paper { border-top: 1px solid var(--rule); }
@@ -131,18 +139,19 @@ main, main section { scroll-margin-top: calc(var(--bar-height) + env(safe-area-i
 .figure-link:is(:hover, :focus-visible) { box-shadow: 0 0 0 1px var(--rule-strong), 0 12px 24px -16px var(--shade); }
 .paper-figure { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; }
 .paper-figure, #figure-detail { mix-blend-mode: multiply; }
-.venue { font-size: .84rem; line-height: 1.35; font-weight: 570; letter-spacing: .015em; color: var(--blue); font-variant-numeric: tabular-nums; }
+.venue { font-size: var(--label-size); line-height: 1.35; font-weight: 550; letter-spacing: .01em; color: var(--blue); font-variant-numeric: tabular-nums; }
 .venue.preprint { color: var(--quiet); }
 .paper-title { margin-top: .56rem; font: 500 clamp(1.4rem, 1.9vw, 1.65rem)/1.2 var(--serif-face); letter-spacing: -.014em; text-wrap: balance; }
 .paper-title a { color: var(--ink); text-decoration: none; }
 .paper-title a:hover { color: var(--blue); text-decoration: none; }
 .paper-title span { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
-.authors { margin-top: .6rem; color: var(--quiet); font-size: .9375rem; line-height: 1.5; }
+.authors { margin-top: .6rem; color: var(--quiet); font-size: var(--meta-size); line-height: 1.55; }
 .author { display: inline-block; }
 .author strong { color: var(--ink); font-weight: 600; }
 .author sup { font-size: .74em; line-height: 0; }
-/* Resources read as a sentence of links. The first is the one to follow. */
-.resources { display: flex; align-items: center; flex-wrap: wrap; gap: 0 1.5rem; margin-top: .35rem; }
+/* Keep the sources together if they don't fit next to the primary link. */
+.resources, .paper-sources { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--link-gap, 1.5rem); }
+.resources { margin-top: .35rem; }
 .resources a { display: inline-flex; align-items: center; gap: .32rem; min-height: 2.75rem; color: var(--body); font-size: .875rem; font-weight: 500; white-space: nowrap; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 28%, transparent); text-underline-offset: .32em; }
 .resources a:is(:hover, :focus-visible) { color: var(--blue); text-decoration-color: currentColor; }
 .resources .primary { color: var(--blue); font-weight: 600; text-decoration-color: transparent; }
@@ -156,7 +165,7 @@ main, main section { scroll-margin-top: calc(var(--bar-height) + env(safe-area-i
 .placement + .placement { border-top: 1px solid var(--rule); }
 .dates { grid-area: 1 / 1; }
 .placement h3, .place-copy > p { grid-column: 2; }
-.school-mark { grid-area: 1 / 3 / span 3; align-self: center; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; }
+.school-mark { grid-area: 1 / 3 / span 3; align-self: center; width: 2.9rem; height: 2.9rem; }
 .school-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
 /* Change only the ink, keeping the fine lettering and transparent edges intact. */
 .school-mark.monochrome img { filter: var(--mark-filter, none); }
@@ -179,21 +188,24 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
 /* Under an enlargement the page holds still: the scrollbar it gives up is made good in margin (--scrollbar, set on opening). */
 :root:has(:is(#figure-dialog, #reader-figure)[open]) { overflow: hidden; padding-inline-end: var(--scrollbar, 0px); }
 :root:has(#figure-dialog[open]) .site-bar { padding-inline-end: var(--scrollbar, 0px); }
-.figure-toolbar { display: flex; align-items: baseline; gap: 1.4rem; padding: .8rem 1.15rem; border-bottom: 1px solid var(--rule); }
-#figure-dialog-title { margin-right: auto; font-size: 1.4rem; line-height: 1.2; letter-spacing: -.012em; }
-#figure-source, #figure-close { font-size: .875rem; font-weight: 500; }
-#figure-close { padding: 0; border: 0; background: none; color: var(--body); font-family: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 28%, transparent); text-underline-offset: .32em; }
-#figure-close:hover { color: var(--blue); text-decoration-color: currentColor; }
-.figure-stage { isolation: isolate; background: var(--figure-paper); padding: clamp(.55rem, 2vw, 1.5rem); }
-#figure-original { position: relative; display: block; cursor: zoom-in; background-position: center; background-size: contain; background-repeat: no-repeat; background-color: var(--figure-paper); background-blend-mode: multiply; }
+#figure-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.figure-toolbar { flex: none; display: flex; align-items: center; padding: .4rem .55rem .4rem 1.15rem; border-bottom: 1px solid var(--rule); }
+#figure-dialog-title { margin-right: auto; padding: .15rem .5rem 0 0; font-size: clamp(1.1rem, 3.8vw, 1.4rem); line-height: 1.15; letter-spacing: -.012em; }
+#figure-source { display: inline-flex; align-items: center; min-height: 2.75rem; margin-right: .75rem; font-size: .875rem; font-weight: 500; white-space: nowrap; }
+.figure-toolbar button { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; color: var(--body); cursor: pointer; }
+.figure-toolbar button:hover { color: var(--blue); }
+.figure-toolbar button:focus-visible, .figure-stage:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; }
+.figure-toolbar .icon { width: 1.25rem; height: 1.25rem; }
+.figure-stage { overflow: auto; overscroll-behavior: contain; isolation: isolate; background: var(--figure-paper); padding: clamp(.55rem, 2vw, 1.5rem); }
+#figure-original { display: block; background: var(--figure-paper) center / contain no-repeat; background-blend-mode: multiply; }
 #figure-detail { display: block; width: 100%; height: auto; max-height: calc(100dvh - 7rem); object-fit: contain; }
-@media (any-pointer: coarse), (max-width: 54rem) {
-  #figure-source, #figure-close { display: inline-flex; align-items: center; min-height: 2.75rem; }
-  .figure-toolbar { align-items: center; }
-}
+.figure-stage[data-enlarged] #figure-original { width: 200%; }
+.figure-stage[data-enlarged] #figure-detail { max-height: none; }
+#figure-dialog:has([data-enlarged]) .zoom-plus { display: none; }
 
 @media (36rem < width <= 54rem) {
   main { --plate-width: clamp(13rem, 37%, 17rem); --column-gap: clamp(1rem, 2.8vw, 1.65rem); }
+  .resources { --link-gap: clamp(.85rem, 6vw - 1.6rem, 1.5rem); }
 }
 @media (max-width: 56rem) {
   :root { --bar-height: 3.75rem; }
@@ -205,7 +217,7 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
   .identity { grid-area: 1 / 1; }
   .portrait { grid-area: 1 / 2; }
   .cover h1 { font-size: clamp(2.15rem, 12.15vw, 3.5rem); }
-  .role { margin-top: .53rem; font-size: .89rem; }
+  .role { margin-top: .5rem; font-size: var(--meta-size); }
   .bio, .profile-links { grid-column: 1 / -1; }
   .bio { margin-top: 1.7rem; font-size: clamp(1.25rem, 3.8vw, 1.32rem); }
 }
@@ -213,8 +225,8 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
   /* One column: the venue and title lead, then the figure, then who and where. */
   .paper { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "venue" "title" "visual" "authors" "links"; padding-block: 1.5rem 1rem; }
   .paper-visual { width: 100%; margin-top: .95rem; }
-  .authors { margin-top: .85rem; }
-  .resources { margin-top: .25rem; gap: 0 1.1rem; }
+  .authors { margin-top: .85rem; text-wrap: balance; }
+  .resources { margin-top: .25rem; --link-gap: clamp(.6875rem, 20vw - 4rem, 1.15rem); }
   .contribution { margin-left: 0; }
   .placement { grid-template-columns: 2.9rem minmax(0,1fr); column-gap: 1rem; align-items: start; padding-block: 1.15rem; }
   .place-copy { display: block; }
@@ -227,18 +239,10 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
   .site-footer { align-items: flex-start; padding-top: .55rem; }
   .colophon { flex-direction: column; padding-top: .7rem; line-height: 1.55; }
   .colophon span + span::before { content: none; }
-  .figure-toolbar { gap: .9rem; padding: .5rem .8rem; }
+  #figure-dialog { width: calc(100vw - 1rem); max-width: none; max-height: calc(100dvh - 1rem); }
+  .figure-toolbar { padding: .35rem .1rem .35rem .8rem; }
+  #figure-source { margin-right: .35rem; }
   nav { --link-pad: .55rem; }
-}
-/* Where a row of links would leave its last one alone on a second line, it breaks after the one to follow
-   instead, and the rest share the next line. Five links stop fitting first, four only on the narrowest phones. */
-@media (width < 26rem) {
-  .resources:has(> :nth-child(5))::after { content: ""; order: 1; flex-basis: 100%; }
-  .resources:has(> :nth-child(5)) > :not(.primary) { order: 2; }
-}
-@media (width < 22rem) {
-  .resources:has(> :nth-child(4))::after { content: ""; order: 1; flex-basis: 100%; }
-  .resources:has(> :nth-child(4)) > :not(.primary) { order: 2; }
 }
 @media (max-width: 32rem) {
   .site-bar .home-link { display: none; }
@@ -255,7 +259,9 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
   nav a { font-size: .8125rem; }
   .profile-links { gap: 0 .8rem; }
   .profile-links a { font-size: .875rem; }
-  .resources { gap: 0 .95rem; }
+  .figure-toolbar { padding-inline: .6rem .05rem; }
+  #figure-dialog-title { font-size: 1.05rem; }
+  #figure-source { font-size: .8125rem; }
 }
 @media (max-width: 19rem) {
   .tools { gap: 0; }
@@ -274,7 +280,7 @@ footer a { display: inline-flex; min-height: 2.75rem; align-items: center; text-
 /* Moving between pages: a short cross-fade, and a paper's figure carries over to its reading page. */
 .paper-figure { view-transition-class: carried; }
 /* Changing appearance, the page turns over as one picture: nothing is carried on its own, nothing eases into its new colour. */
-:root[data-switching] * { view-transition-name: none !important; transition: none !important; }
+:root[data-switching] :is(a, button, input, .icon, .project-name, .project-arrow, .project-access, [style*="view-transition-name"]) { view-transition-name: none !important; transition: none !important; }
 img[data-fades] { view-transition-name: none !important; }
 @media (prefers-reduced-motion: no-preference) {
   /* Jumps the reader asks for glide. The browser's own (putting a page back where it was, opening at a section)
@@ -292,11 +298,9 @@ img[data-fades] { view-transition-name: none !important; }
   .site-bar[data-pinned][data-leaving] { animation: bar-out .18s var(--ease) forwards; }
   @keyframes bar-in { from { translate: 0 -100%; } }
   @keyframes bar-out { to { translate: 0 -100%; } }
-  nav a, #theme-toggle, .profile-links a, .resources a, .paper-title a, .placement h3 a, .site-footer a, #figure-close { transition: color .2s var(--ease), text-decoration-color .2s var(--ease); }
-  nav[data-marker]::before { transition: left .42s var(--expo), right .42s var(--expo); }
-  nav[data-direction="forward"]::before { transition-duration: .5s, .32s; }
-  nav[data-direction="back"]::before { transition-duration: .32s, .5s; }
-  nav[data-direction="align"]::before { transition: none; }
+  nav a, .home-link, .crumbs a, #theme-toggle, .profile-links a, #works-heading a, .resources a, .paper-title a, .placement h3 a, .site-footer a, .figure-toolbar button { transition: color .2s var(--ease), text-decoration-color .2s var(--ease); }
+  nav[data-marker]::before { transition: transform .38s var(--expo); }
+  nav[data-aligning]::before { transition: none; }
   #theme-toggle .icon { transition: rotate .42s var(--expo), scale .28s var(--out); }
   #theme-toggle:active .icon { rotate: 24deg; scale: .86; }
   .figure-link { transition: box-shadow .3s var(--ease); }
@@ -304,8 +308,8 @@ img[data-fades] { view-transition-name: none !important; }
   @media (hover: hover) {
     .figure-link:hover .paper-figure { scale: 1.025; }
   }
-  .resources .primary .icon { transition: translate .32s var(--expo); }
-  .resources .primary:is(:hover, :focus-visible) .icon { translate: .22rem 0; }
+  .resources .primary .icon, #works-heading .icon { transition: translate .32s var(--expo); }
+  .resources .primary:is(:hover, :focus-visible) .icon, #works-heading a:is(:hover, :focus-visible) .icon { translate: .22rem 0; }
   .resources .primary:is(:hover, :focus-visible) .outward { translate: .12rem -.12rem; }
 
   /* Only the first arrival moves. The type and the painting can paint independently. */

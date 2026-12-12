@@ -18,16 +18,27 @@
       tint.media = "";
     }
   }
+  function choose(theme) {
+    if (theme !== "dark" && theme !== "light") return;
+    root.dataset.theme = theme;
+    try { localStorage.setItem("appearance", theme); } catch { /* Only this page changes. */ }
+    refresh();
+  }
   function restore() {
     try {
       const saved = localStorage.getItem("appearance");
       if (saved === "dark" || saved === "light") root.dataset.theme = saved;
+      else delete root.dataset.theme;
     } catch { /* Keep the local choice when storage is unavailable. */ }
     refresh();
   }
   restore();
   if (document.prerendering) document.addEventListener("prerenderingchange", restore, { once: true });
   addEventListener("pageshow", event => { if (event.persisted) restore(); });
+  addEventListener("storage", event => {
+    if (event.key === "appearance" || event.key === null) restore();
+  });
+  document.addEventListener("bixing-project:appearance", event => choose(event.detail));
   system.addEventListener("change", refresh);
   addEventListener("DOMContentLoaded", () => {
     const button = document.getElementById("theme-toggle");
@@ -35,11 +46,7 @@
     refresh();
     button.hidden = false;
     button.addEventListener("click", () => {
-      const change = () => {
-        root.dataset.theme = mode() === "dark" ? "light" : "dark";
-        try { localStorage.setItem("appearance", mode()); } catch { /* Only this page changes. */ }
-        refresh();
-      };
+      const change = () => choose(mode() === "dark" ? "light" : "dark");
       if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
       if ("switching" in root.dataset) return;
       root.dataset.switching = "";

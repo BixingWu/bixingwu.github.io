@@ -40,7 +40,12 @@
   const mediaPolicy = privatePage ? "media-src data: blob:;" : "media-src data:;";
   const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; " + mediaPolicy + " connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'";
   const viewerHead = document.getElementById("viewer-head")?.innerHTML || "";
-  const prefix = `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${policy}">${viewerHead}`;
+  function viewerPrefix() {
+    // The sandbox cannot read storage. Give the guide only an explicit appearance, before its first paint.
+    const theme = privatePage && document.documentElement.dataset.theme;
+    const start = theme === "dark" || theme === "light" ? `<html data-theme="${theme}">` : "";
+    return `<!doctype html>${start}<meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${policy}">${viewerHead}`;
+  }
   const encoder = new TextEncoder();
   const context = encoder.encode("bixingwu.com/slides/v1/" + id);
   const storageKey = "slides:access:" + id;
@@ -74,10 +79,14 @@
     viewer.contentWindow.postMessage({ type: "bixing-toolbar:action", action, ...extra }, "*");
   }
 
-  function canonicalCode(value) {
+  function codeCharacters(value) {
     const code = (value || "").normalize("NFKC").toLowerCase()
       .replace(/[il]/g, "1").replace(/o/g, "0").replace(/[\s\p{Dash_Punctuation}]/gu, "");
-    return /^[0123456789abcdefghjkmnpqrstvwxyz]{12}$/.test(code) ? code : "";
+    return /^[0123456789abcdefghjkmnpqrstvwxyz]{1,12}$/.test(code) ? code : "";
+  }
+  function canonicalCode(value) {
+    const code = codeCharacters(value);
+    return code.length === 12 ? code : "";
   }
   function savedCode() {
     try { return canonicalCode(localStorage.getItem(storageKey)); } catch { return ""; }
@@ -88,20 +97,31 @@
       else localStorage.removeItem(storageKey);
     } catch { /* The shared link still works without device storage. */ }
   }
-  function showProgress(fraction) {
-    // Once the deck is on screen the card is gone, and so is its bar.
+  // Let the compositor interpolate between samples instead of restarting a transition for every chunk.
+  let progressTimer = 0;
+  let arrived = null;
+  function paintProgress() {
+    progressTimer = 0;
     if (!progress || heading.hidden) return;
-    progress.hidden = false;
-    if (fraction === null) {
-      progress.dataset.mode = "busy";
-      progress.style.removeProperty("--p");
-    } else {
-      progress.dataset.mode = "load";
-      progress.style.setProperty("--p", String(Math.max(0, Math.min(1, fraction))));
+    if (progress.hidden) progress.hidden = false;
+    const mode = arrived === null ? "busy" : "load";
+    if (progress.dataset.mode !== mode) progress.dataset.mode = mode;
+    if (arrived !== null) progress.style.setProperty("--p", String(arrived));
+  }
+  function showProgress(fraction) {
+    arrived = fraction;
+    if (!pending || !progress) return;
+    if (progress.hidden || fraction === null) {
+      clearTimeout(progressTimer);
+      paintProgress();
+    } else if (!progressTimer) {
+      progressTimer = setTimeout(paintProgress, 80);
     }
   }
   function hideProgress() {
-    if (progress) progress.hidden = true;
+    clearTimeout(progressTimer);
+    progressTimer = 0;
+    if (progress && !progress.hidden) progress.hidden = true;
   }
   function showCodeError(message, fromField) {
     status.textContent = message;
@@ -268,7 +288,11 @@
     if (fullscreenButton) fullscreenButton.hidden = !fullscreenAvailable;
     viewer.focus({ preventScroll: true });
   }
-  viewer.addEventListener("animationend", () => viewer.classList.remove("is-entering"));
+  function finishEntrance() {
+    viewer.classList.remove("is-entering");
+  }
+  viewer.addEventListener("animationend", finishEntrance);
+  viewer.addEventListener("animationcancel", finishEntrance);
   viewer.addEventListener("load", () => {
     if (!accessCode) return;
     viewerReady = true;
@@ -289,6 +313,9 @@
     if (privatePage) {
       // A private page keeps its own title. The deck's title would be written into the browser's history and tabs.
       if (message?.type === "bixing-project:share") copyShareLink();
+      if (message?.type === "bixing-project:appearance" && (message.theme === "dark" || message.theme === "light")) {
+        document.dispatchEvent(new CustomEvent("bixing-project:appearance", { detail: message.theme }));
+      }
       // Route through the host's own links, never a URL supplied by the sandbox.
       if (message?.type === "bixing-project:home") document.querySelector(".meeting-bar .home-link")?.click();
       if (message?.type === "bixing-project:directory") document.querySelector(".meeting-bar .crumbs a:not(.home-link)")?.click();
@@ -321,8 +348,7 @@
     selectNotesPage(message.number);
   });
 
-  // A key is derived from each code once per visit. Deriving takes a moment by design, so it starts as soon as a code
-  // is known and goes on while the deck arrives.
+  // Share an in-flight derivation between the offered link and the reader's click.
   const keys = new Map();
   function keyFor(code) {
     if (!keys.has(code)) {
@@ -330,7 +356,7 @@
         .then(material => crypto.subtle.deriveKey({
           name: "PBKDF2", salt: context, iterations: 600000, hash: "SHA-256"
         }, material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]));
-      key.catch(() => keys.delete(code));
+      key.catch(() => { if (keys.get(code) === key) keys.delete(code); });
       keys.set(code, key);
     }
     return keys.get(code);
@@ -346,8 +372,6 @@
   // completed is asked for afresh by the next try.
   const payloadRequest = { mode: "same-origin", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" };
   let download = null;
-  let arrived = 0;
-  let onArrival = null;
   function loadPayload() {
     if (download) return download;
     const fonts = document.getElementById("report-fonts");
@@ -371,44 +395,62 @@
   // Reads the deck as it arrives and reports how much is in. No bytes for a while means the connection has stalled.
   async function readPayload(asked) {
     const interrupted = () => Object.assign(new Error("Interrupted presentation"), { retry: true });
-    arrived = 0;
-    onArrival?.(0);
+    showProgress(null);
     let response;
     try { response = await asked; } catch { throw interrupted(); }
     if (!response.ok) throw new Error("Unavailable presentation");
-    const expected = Number(response.headers.get("content-length"));
+    // Content-Length describes the wire bytes. A compressed response is already decoded by fetch.
+    const length = Number(response.headers.get("content-length"));
+    const expected = Number.isSafeInteger(length) && length > 0 && !response.headers.has("content-encoding") ? length : 0;
     let bytes;
-    if (response.body && expected > 0) {
+    if (response.body) {
       const reader = response.body.getReader();
+      // Fill the final buffer directly for ordinary decks. Bound the allocation based on headers alone.
+      if (expected && expected <= 8 * 1024 * 1024) bytes = new Uint8Array(expected);
       const chunks = [];
       let received = 0;
       let stalled = false;
-      let watch;
+      // Keep a single watchdog alive even when many small chunks arrive together.
+      const timeout = 15000;
+      let deadline = performance.now() + timeout;
+      function checkStall() {
+        const remaining = deadline - performance.now();
+        if (remaining > 0) {
+          watch = setTimeout(checkStall, remaining);
+          return;
+        }
+        stalled = true;
+        reader.cancel().catch(() => {});
+      }
+      let watch = setTimeout(checkStall, timeout);
       try {
         for (;;) {
-          clearTimeout(watch);
-          watch = setTimeout(() => {
-            stalled = true;
-            reader.cancel().catch(() => {});
-          }, 15000);
           const { done, value } = await reader.read();
           if (stalled) throw interrupted();
           if (done) break;
-          chunks.push(value);
+          deadline = performance.now() + timeout;
+          if (expected && received + value.length > expected) {
+            reader.cancel().catch(() => {});
+            throw interrupted();
+          }
+          if (bytes) bytes.set(value, received);
+          else chunks.push(value);
           received += value.length;
-          arrived = Math.min(1, received / expected);
-          onArrival?.(arrived);
+          if (expected) showProgress(received / expected);
         }
       } catch (error) {
         throw error.retry ? error : interrupted();
       } finally {
         clearTimeout(watch);
       }
-      bytes = new Uint8Array(received);
-      let offset = 0;
-      for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.length;
+      if (expected && received !== expected) throw interrupted();
+      if (!bytes) {
+        bytes = new Uint8Array(received);
+        let offset = 0;
+        for (const chunk of chunks) {
+          bytes.set(chunk, offset);
+          offset += chunk.length;
+        }
       }
     } else {
       try { bytes = new Uint8Array(await response.arrayBuffer()); } catch { throw interrupted(); }
@@ -452,8 +494,8 @@
       setState(how === "auto" ? "opening" : "busy");
       status.textContent = "Opening " + item + "…";
     }
-    const derived = codes.map(keyFor);
-    onArrival = fraction => { if (pending === request) showProgress(fraction); };
+    // Derive the preferred key during the download. A saved fallback only costs work if needed.
+    keyFor(codes[0]);
     showProgress(arrived);
     let wrongCode = false;
     let opened = false;
@@ -462,10 +504,14 @@
       if (pending !== request) return;
       // The deck is here; a key may still be on its way. The bar keeps moving meanwhile.
       showProgress(null);
-      for (const [index, code] of codes.entries()) {
+      for (const code of codes) {
         if (pending !== request) return;
         let plain;
-        try { plain = await decrypt(payload, await derived[index]); } catch { continue; }
+        try {
+          const key = await keyFor(code);
+          if (pending !== request) return;
+          plain = await decrypt(payload, key);
+        } catch { continue; }
         if (pending !== request) return;
         const html = new TextDecoder().decode(plain);
         if (!privatePage) notePages = readNotePages(html);
@@ -480,8 +526,11 @@
         // The deck takes this page's address as its base. A link that has only just arrived leaves the address first,
         // and is handled with the others once its event comes (openLocation).
         stripLink();
-        viewer.srcdoc = prefix + html.replace(/^\s*<!doctype\s+html(?:\s[^>]*)?>/i, "");
+        viewer.srcdoc = viewerPrefix() + html.replace(/^\s*<!doctype\s+html(?:\s[^>]*)?>/i, "");
         opened = true;
+        // The open viewer will never try another code. Lock starts a new page.
+        download = null;
+        keys.clear();
         remember(code);
         input.value = "";
         input.disabled = true;
@@ -494,7 +543,9 @@
         revealTimer = setTimeout(revealViewer, 8000);
         return;
       }
-      if (request === pending && saved) remember("");
+      if (request !== pending) return;
+      if (saved) remember("");
+      keys.clear();
       wrongCode = true;
       throw new Error("Invalid access code");
     } catch {
@@ -624,7 +675,7 @@
 
   input.addEventListener("input", event => {
     forgetLink();
-    resetEntry();
+    if (pending || status.hasChildNodes()) resetEntry();
     if (event.isComposing) return;
     const value = input.value;
     const added = !String(event.inputType || "").startsWith("delete");
@@ -634,17 +685,17 @@
       return;
     }
     // Group a code as xxxx-xxxx-xxxx while it is typed at the end of the field.
-    if (added && input.selectionStart === value.length && /^[0-9a-z\s\p{Dash_Punctuation}]+$/iu.test(value)) {
+    const code = added ? codeCharacters(value) : "";
+    if (code && input.selectionStart === value.length) {
       const plain = value.replace(/[\s\p{Dash_Punctuation}]/gu, "");
-      if (plain && plain.length <= 12) {
-        // Overlap typing and download without fetching a deck on an untouched sheet.
-        if (plain.length >= 2 && !navigator.connection?.saveData) loadPayload().catch(() => {});
-        const grouped = plain.match(/.{1,4}/g).join("-");
-        if (grouped !== value) input.value = grouped;
+      if (code.length >= 2 && code.length < 12 && !download && !navigator.connection?.saveData) {
+        loadPayload().catch(() => {});
       }
+      const grouped = plain.match(/.{1,4}/gu).join("-");
+      if (grouped !== value) input.value = grouped;
     }
     // Twelve valid characters are a whole code: try it without waiting for Enter.
-    if (added && canonicalCode(input.value)) submitEntry();
+    if (code.length === 12) submitEntry();
   });
   form.addEventListener("submit", event => {
     event.preventDefault();

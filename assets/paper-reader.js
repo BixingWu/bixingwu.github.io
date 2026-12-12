@@ -12,23 +12,33 @@
     const sections = [...contents.querySelectorAll('a[href^="#"]')].map(link => ({
       link, target: document.getElementById(decodeURIComponent(link.hash.slice(1))),
     })).filter(section => section.target);
-    let current;
+    let current = -1;
     let pending = 0;
     function locateSection() {
       pending = 0;
       const line = narrow.matches ? summary.offsetHeight + 24 : 64;
-      let next;
-      for (const section of sections) {
-        if (!section.target.getClientRects().length) continue;
-        if (section.target.getBoundingClientRect().top > line) break;
-        next = section;
+      // Start from the current section. The paper's height can still change as it is set,
+      // so read the neighbouring positions as needed rather than caching their offsets.
+      let next = current;
+      while (next >= 0) {
+        const box = sections[next].target.getClientRects()[0];
+        if (box && box.top <= line) break;
+        next--;
       }
-      if (window.scrollY + root.clientHeight >= root.scrollHeight - 2) next = sections.at(-1);
+      for (let i = next + 1; i < sections.length; i++) {
+        const box = sections[i].target.getClientRects()[0];
+        if (!box) continue;
+        if (box.top > line) break;
+        next = i;
+      }
+      if (window.scrollY + root.clientHeight >= root.scrollHeight - 2) next = sections.length - 1;
       if (current === next) return;
-      current?.link.removeAttribute("aria-current");
-      next?.link.setAttribute("aria-current", "location");
-      if (locationLabel) locationLabel.textContent = next?.link.textContent.trim() || "";
+      const previous = sections[current]?.link;
+      previous?.removeAttribute("aria-current");
+      sections[next]?.link.setAttribute("aria-current", "location");
+      if (locationLabel) locationLabel.textContent = sections[next]?.link.textContent.trim() || "";
       current = next;
+      if (!narrow.matches) showCurrent(previous);
     }
     function queueLocation() {
       if (!pending) pending = requestAnimationFrame(locateSection);
@@ -41,16 +51,24 @@
     window.addEventListener("resize", queueLocation);
     window.addEventListener("pageshow", queueLocation);
     paper.addEventListener("toggle", queueLocation, true);
-    contents.addEventListener("toggle", () => {
-      if (!narrow.matches || !contents.open || !current) return;
-      const group = current.link.closest(".contents-appendices");
-      if (group) group.open = true;
-      const list = contents.querySelector("ol");
-      const linkTop = current.link.getBoundingClientRect().top - list.getBoundingClientRect().top;
-      if (linkTop < 0 || linkTop + current.link.offsetHeight > list.clientHeight) {
-        list.scrollTop += linkTop - (list.clientHeight - current.link.offsetHeight) / 2;
-      }
-    });
+    function showCurrent(previous = null) {
+      if (!contents.open || current < 0) return;
+      const { link } = sections[current];
+      const group = link.closest(".contents-appendices");
+      // Open the group on entering the appendices, but respect a reader closing it there.
+      if (group && !group.contains(previous)) group.open = true;
+      // Wait for the new label and group to settle. Move only the list, never the paper.
+      requestAnimationFrame(() => {
+        if (!contents.open || sections[current]?.link !== link || (group && !group.open)) return;
+        const list = contents.querySelector("ol");
+        const box = link.getBoundingClientRect();
+        const linkTop = box.top - list.getBoundingClientRect().top;
+        if (linkTop < 0 || linkTop + box.height > list.clientHeight) {
+          list.scrollTop += linkTop - (list.clientHeight - box.height) / 2;
+        }
+      });
+    }
+    contents.addEventListener("toggle", () => showCurrent());
     contents.addEventListener("click", event => {
       if (narrow.matches && ordinaryClick(event) && event.target.closest('a[href^="#"]')) contents.open = false;
     });
@@ -75,11 +93,9 @@
   // Until then a jump is made at once rather than glided (style.css).
   if (root.hasAttribute("data-deferred")) {
     const blocks = paper.querySelectorAll(".ltx_p, .ltx_bibitem, figure, table.ltx_equation, table.ltx_equationgroup");
-    // A timeout has no idle deadline. Give it a real budget so a long paper still yields between batches.
-    const idle = window.requestIdleCallback || (callback => setTimeout(() => {
-      const end = performance.now() + 8;
-      callback({ timeRemaining: () => end - performance.now() });
-    }, 32));
+    const idle = callback => window.requestIdleCallback
+      ? requestIdleCallback(callback, { timeout: 250 })
+      : setTimeout(callback, 32);
     const askForType = () => new Promise(done => idle(() => {
       // Formulas are set in their own face, and ask nothing of the paper's.
       let text = "";
@@ -90,11 +106,10 @@
     }));
     let next = 0;
     const setSome = deadline => {
-      const endTime = performance.now() + 8;
-      while (next < blocks.length && deadline.timeRemaining() > 3 && performance.now() < endTime) {
-        for (const end = Math.min(next + 12, blocks.length); next < end; next++) blocks[next].setAttribute("data-set", "");
-        void paper.offsetHeight; // Laid out here, in the idle time, rather than in the next frame.
-      }
+      // One batch per turn lets the browser lay it out with the next frame. A busy page
+      // may offer no idle time at all, so even a timeout advances a small batch.
+      const batch = deadline && deadline.timeRemaining() < 4 ? 12 : 48;
+      for (const end = Math.min(next + batch, blocks.length); next < end; next++) blocks[next].setAttribute("data-set", "");
       if (next < blocks.length) return idle(setSome);
       root.removeAttribute("data-deferred");
       for (const block of blocks) block.removeAttribute("data-set");
@@ -212,11 +227,11 @@
   const zoom = dialog.querySelector("[data-zoom-figure]");
   const stage = document.getElementById("reader-figure-stage");
   function fitFigure() {
-    if (!stage || !zoom) return;
+    if (!stage?.hasAttribute("data-enlarged") || !zoom) return;
+    stage.scrollTo(0, 0);
     stage.removeAttribute("tabindex");
     stage.removeAttribute("data-enlarged");
     image.style.removeProperty("width");
-    stage.scrollTo(0, 0);
     zoom.textContent = "Zoom in";
   }
   if (stage && zoom) {
@@ -233,11 +248,11 @@
   // As on the front page, a figure grows out of its place in the paper and returns to it. The preview already on the
   // page sets the enlargement's size at once; the original takes its place when it has arrived.
   const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const canAnimate = () => !still.matches && typeof dialog.animate === "function";
   let opener;
   let motion = null;
   let closing = false;
   function animateFigure(thumb, returning = false) {
-    if (still.matches || typeof dialog.animate !== "function") return null;
     const frame = dialog.getBoundingClientRect();
     const full = image.getBoundingClientRect();
     if (!thumb.width || !thumb.height || !full.width || !full.height) return null;
@@ -264,17 +279,17 @@
   function closeFigure() {
     if (!dialog.open || closing) return;
     closing = true;
-    dialog.setAttribute("data-closing", "");
     if (motion) {
       // Closed before it had begun to open, it simply goes.
       if (!motion.currentTime) return dialog.close();
       motion.reverse();
-    } else {
+    } else if (canAnimate()) {
       const thumbnail = opener?.querySelector("img");
       // An enlargement that has been zoomed into no longer matches its figure: it simply fades.
       if (thumbnail && !stage?.hasAttribute("data-enlarged")) motion = animateFigure(thumbnail.getBoundingClientRect(), true);
-      else if (!still.matches && typeof dialog.animate === "function") motion = dialog.animate({ opacity: [1, 0] }, { duration: 180, easing: "ease-in", fill: "both" });
+      else motion = dialog.animate({ opacity: [1, 0] }, { duration: 180, easing: "ease-in", fill: "both" });
     }
+    dialog.setAttribute("data-closing", "");
     if (motion) motion.onfinish = () => dialog.close();
     else dialog.close();
   }
@@ -306,12 +321,14 @@
     const link = event.target.closest("a[data-figure-zoom]");
     if (!link || !ordinaryClick(event) || dialog.open) return;
     event.preventDefault();
+    const thumbnail = link.querySelector("img");
+    const thumb = canAnimate() && thumbnail?.getBoundingClientRect();
+    const scrollbar = innerWidth - root.clientWidth;
+    fitFigure();
     clearMotion();
     closing = false;
     dialog.removeAttribute("data-closing");
     opener = link;
-    const thumbnail = link.querySelector("img");
-    const thumb = thumbnail?.getBoundingClientRect();
     image.alt = thumbnail?.alt || "Enlarged figure";
     image.src = (thumbnail?.naturalWidth && thumbnail.currentSrc) || link.href;
     if (image.src !== link.href) {
@@ -329,8 +346,7 @@
       copy?.querySelectorAll("a[href]").forEach(node => node.removeAttribute("href"));
       caption.replaceChildren(...(copy?.childNodes ?? []));
     }
-    fitFigure();
-    root.style.setProperty("--scrollbar", `${innerWidth - root.clientWidth}px`);
+    root.style.setProperty("--scrollbar", `${scrollbar}px`);
     dialog.showModal();
     close.focus({ preventScroll: true });
     if (thumb) motion = animateFigure(thumb);

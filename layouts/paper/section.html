@@ -1,7 +1,7 @@
 {{ define "main" }}
 <main id="main" class="wrap papers-index" tabindex="-1">
   {{ partial "index-title.html" (dict "title" .Title) }}
-  {{ range $i, $record := partialCached "publications.html" site.Home }}
+  {{ range $i, $_ := partialCached "publications.html" site.Home }}
     {{ $webPaper := .page }}
     {{ $key := .short_name | urlize }}
     {{ $destination := .url }}
@@ -15,23 +15,14 @@
       <figure class="paper-visual">
         <a class="figure-link" href="{{ $destination }}" tabindex="-1" aria-hidden="true">
           {{ with partialCached "paper-thumbnail.html" . $key }}
-          <img class="paper-figure" src="{{ .src }}" {{ if .srcset }}srcset="{{ .srcset }}" sizes="{{ .sizes }}"{{ end }}
+          <img class="paper-figure" src="{{ .src }}" {{ if .srcset }}srcset="{{ .srcset }}" sizes="{{ if $i }}auto, {{ end }}{{ .sizes }}"{{ end }}
                {{ if $i }}loading="lazy" decoding="async"{{ else }}fetchpriority="high"{{ end }}
                {{ if $webPaper }}{{ printf `style="view-transition-name: figure-%s"` $key | safeHTMLAttr }}{{ end }}
                width="{{ .width }}" height="{{ .height }}" alt="">{{ end }}
         </a>
       </figure>
       {{ with $summary }}<p class="summary">{{ . }}</p>{{ end }}
-      <div class="resources" role="group" aria-label="Resources for {{ .short_name }}">
-        {{ if $webPaper }}
-        <a class="primary" href="{{ $webPaper.RelPermalink }}" aria-label="Read {{ .short_name }} online">Read paper<svg class="icon" aria-hidden="true"><use href="#forward"/></svg></a>
-        {{ with .project }}<a href="{{ . }}" aria-label="{{ $record.short_name }} project page">Project page</a>{{ end }}
-        {{ else }}{{ with .project }}
-        <a class="primary" href="{{ . }}" aria-label="{{ $record.short_name }} project page">Project page<svg class="icon outward" aria-hidden="true"><use href="#outward"/></svg></a>
-        {{ end }}{{ end }}
-        {{ with (.url | default .pdf) }}{{ if strings.Contains . "arxiv.org" }}<a href="{{ . }}" aria-label="{{ $record.short_name }} on arXiv">arXiv</a>{{ else }}<a href="{{ . }}" aria-label="View the {{ $record.short_name }} paper">Paper</a>{{ end }}{{ end }}
-        {{ with .code }}<a href="{{ . }}" aria-label="{{ $record.short_name }} source code">Code</a>{{ end }}
-      </div>
+      {{ partial "paper-links.html" (dict "paper" .) }}
     </article>
   {{ end }}
   <footer class="site-footer">

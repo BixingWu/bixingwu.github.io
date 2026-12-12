@@ -1,0 +1,8 @@
+<li>
+  <a class="meeting-project" href="{{ .page.RelPermalink }}" data-report="{{ .page.Params.report_id }}">
+    <span class="project-kind">{{ .kind }}</span>
+    <span class="project-name" {{ printf `style="view-transition-name: entry-%s"` .page.Params.report_id | safeHTMLAttr }}>{{ .name }}</span>
+    <span class="project-access"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg><span class="project-state">Private</span></span>
+    <svg class="icon project-arrow" aria-hidden="true"><use href="#forward"/></svg>
+  </a>
+</li>

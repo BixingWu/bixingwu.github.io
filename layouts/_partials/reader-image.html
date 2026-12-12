@@ -1,0 +1,18 @@
+{{- /* Reuse a reviewed large preview if present. Smaller candidates always come from the original. */ -}}
+{{- $source := .source -}}
+{{- $large := .large -}}
+{{- if not $large -}}
+  {{- $large = $source -}}
+  {{- if gt $source.Width 1440 }}{{ $large = $source.Resize "1440x webp q90" }}{{ end -}}
+{{- end -}}
+{{- $candidates := slice -}}
+{{- $fallback := $large.RelPermalink -}}
+{{- range slice 400 768 1024 -}}
+  {{- if lt . (math.Min $source.Width $large.Width) -}}
+    {{- $preview := $source.Resize (printf "%dx webp q88" .) -}}
+    {{- $candidates = $candidates | append (printf "%s %dw" $preview.RelPermalink $preview.Width) -}}
+    {{- if eq . 768 }}{{ $fallback = $preview.RelPermalink }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $candidates = $candidates | append (printf "%s %dw" $large.RelPermalink $large.Width) -}}
+{{- return (dict "src" $fallback "srcset" (delimit $candidates ", ") "sizes" "auto, (max-width: 54rem) 89vw, 46rem") -}}

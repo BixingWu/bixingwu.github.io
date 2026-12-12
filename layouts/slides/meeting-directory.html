@@ -5,27 +5,13 @@
     {{ if or $projects .Params.private_pages }}
     <ul id="meeting-projects" aria-label="{{ .Title }}">
       {{ range sort $projects "Params.project" }}
-      <li>
-        <a class="meeting-project" href="{{ .RelPermalink }}" data-report="{{ .Params.report_id }}">
-          <span class="project-kind">Slides</span>
-          <span class="project-name" {{ printf `style="view-transition-name: entry-%s"` .Params.report_id | safeHTMLAttr }}>{{ .Params.project }}</span>
-          <span class="project-access"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg><span class="project-state">Private</span></span>
-          <svg class="icon project-arrow" aria-hidden="true"><use href="#forward"/></svg>
-        </a>
-      </li>
+      {{ partial "directory-entry.html" (dict "page" . "kind" "Slides" "name" .Params.project) }}
       {{ end }}
       {{/* Encrypted pages that are not meeting slides are entered from here too. */}}
       {{ range .Params.private_pages }}
       {{ $entry := . }}
       {{ with site.GetPage .path }}
-      <li>
-        <a class="meeting-project" href="{{ .RelPermalink }}" data-report="{{ .Params.report_id }}">
-          <span class="project-kind">{{ $entry.kind | default "Private page" }}</span>
-          <span class="project-name" {{ printf `style="view-transition-name: entry-%s"` .Params.report_id | safeHTMLAttr }}>{{ $entry.name }}</span>
-          <span class="project-access"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg><span class="project-state">Private</span></span>
-          <svg class="icon project-arrow" aria-hidden="true"><use href="#forward"/></svg>
-        </a>
-      </li>
+      {{ partial "directory-entry.html" (dict "page" . "kind" ($entry.kind | default "Private page") "name" $entry.name) }}
       {{ else }}{{ errorf "%s: private_pages refers to a missing page %q" $.Path .path }}{{ end }}
       {{ end }}
     </ul>

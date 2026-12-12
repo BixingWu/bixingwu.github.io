@@ -7,13 +7,14 @@
   {{- $original := . -}}
   {{- $width = .Width -}}
   {{- $height = .Height -}}
-  {{- range slice 400 800 1200 -}}
+  {{- /* A desktop plate is at most 320px. Offer its native widths at 1x, 2x and 3x. */ -}}
+  {{- range slice 320 400 640 800 960 1024 1200 -}}
     {{- if lt . $width -}}
       {{- $scaled := $original.Resize (printf "%dx webp q88" .) -}}
-      {{- if not $sources }}{{ $preview = $scaled.RelPermalink }}{{ end -}}
+      {{- if or (not $sources) (eq . 400) }}{{ $preview = $scaled.RelPermalink }}{{ end -}}
       {{- $sources = $sources | append (printf "%s %dw" $scaled.RelPermalink $scaled.Width) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- $sizes := "(max-width: 36rem) 92vw, (max-width: 54rem) clamp(13rem, 35vw, 17rem), min(26vw, 21.5rem)" -}}
+{{- $sizes := "(max-width: 36rem) calc(100vw - 3.7rem), (max-width: 54rem) clamp(12rem, 32vw, 16rem), min(25vw, 19rem)" -}}
 {{- return (dict "src" $preview "srcset" (delimit $sources ", ") "sizes" $sizes "width" $width "height" $height) -}}

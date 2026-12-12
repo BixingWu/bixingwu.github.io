@@ -3,7 +3,7 @@
 .meeting-browse { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; color: var(--blue); font-size: .875rem; font-weight: 600; text-decoration: none; }
 .meeting-browse:hover { text-decoration: none; }
 .meeting-browse .icon { width: .95rem; height: .95rem; }
-.directory-main { --plate-width: 22%; --column-gap: clamp(1rem, 3vw, 2.5rem); max-width: 62.5rem; padding-block: clamp(2.6rem, 7vw, 6.25rem) clamp(2.5rem, 6vw, 4.5rem); }
+.directory-main { --plate-width: 22%; --column-gap: clamp(1rem, 3vw, 2.5rem); padding-block: var(--index-air) clamp(2.5rem, 6vw, 4.5rem); }
 .directory-lead { max-width: 26em; margin-top: clamp(1rem, 2vw, 1.55rem); color: var(--body); font: 400 clamp(1.2rem, 1.68vw, 1.5rem)/1.44 var(--serif-face); letter-spacing: -.004em; text-wrap: pretty; }
 .directory-note { margin: 1.15rem 0 0 calc(var(--plate-width) + var(--column-gap)); color: var(--quiet); font-size: .8125rem; line-height: 1.5; }
 /* This edge stays in place as a directory entry opens. */
@@ -13,8 +13,8 @@
 .meeting-project { display: grid; grid-template-columns: var(--plate-width) minmax(0, 1fr) auto auto; align-items: baseline; padding-block: clamp(1.35rem, 2.5vw, 2rem); color: var(--ink); text-decoration: none; }
 .meeting-project:hover { text-decoration: none; }
 .meeting-project:focus-visible { outline-offset: -2px; }
-.project-kind, .gate-kind { color: var(--blue); font-size: .84rem; font-weight: 500; letter-spacing: .025em; }
-.project-name { justify-self: start; margin-left: var(--column-gap); font: 450 clamp(1.72rem, 2.7vw, 2.32rem)/1.12 var(--serif-face); letter-spacing: -.023em; text-wrap: balance; overflow-wrap: anywhere; view-transition-class: entry-name; }
+.project-kind, .gate-kind { color: var(--blue); font-size: var(--label-size); font-weight: 525; letter-spacing: .01em; }
+.project-name { justify-self: start; margin-left: var(--column-gap); font: 450 clamp(1.6rem, 1.35rem + .95vw, 2.25rem)/1.17 var(--serif-face); letter-spacing: -.018em; text-wrap: balance; overflow-wrap: anywhere; view-transition-class: entry-name; }
 .meeting-project:is(:hover, :focus-visible) .project-name { color: var(--blue); }
 .project-access { display: inline-flex; align-items: baseline; gap: .4rem; margin-left: 1.5rem; color: var(--quiet); font-size: .8125rem; white-space: nowrap; }
 .project-access .icon { position: relative; top: .12em; width: .85rem; height: .85rem; }
@@ -41,14 +41,13 @@
   .meeting-browse .icon { transition: translate .32s var(--expo); }
   .meeting-browse:is(:hover, :focus-visible) .icon { translate: .22rem 0; }
   /* Arriving: the rule draws out from the margin and the entries settle under it in turn. */
-  #meeting-projects::before { animation: directory-rule .78s var(--expo) backwards; }
-  #meeting-projects li { animation: directory-rise .5s var(--out) backwards; }
-  #meeting-projects li:nth-child(1) { animation-delay: .1s; }
-  #meeting-projects li:nth-child(2) { animation-delay: .17s; }
-  #meeting-projects li:nth-child(3) { animation-delay: .24s; }
-  #meeting-projects li:nth-child(n+4) { animation-delay: .31s; }
+  #meeting-projects::before { animation: directory-rule .48s var(--expo) backwards; }
+  #meeting-projects li { animation: directory-rise .36s var(--out) backwards; }
+  #meeting-projects li:nth-child(2) { animation-delay: .045s; }
+  #meeting-projects li:nth-child(n+3) { animation-delay: .09s; }
+  #meeting-projects li:focus-within { animation: none; }
   @keyframes directory-rule { from { scale: 0 1; } }
-  @keyframes directory-rise { from { opacity: .3; translate: 0 .5rem; } }
+  @keyframes directory-rise { from { opacity: .65; translate: 0 .35rem; } }
 
   /* An entry and the locked page it opens are two sheets of one register. Between them the name is carried:
      out of its entry to where the title stands, and back while the page is still locked. */

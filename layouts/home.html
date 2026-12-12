@@ -22,8 +22,6 @@
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 15.1A8.6 8.6 0 0 1 8.9 3.5a8.7 8.7 0 1 0 11.6 11.6z"/></symbol>
-    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
     <symbol id="forward" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
     <symbol id="outward" viewBox="0 0 24 24"><path d="M6.5 17.5 17.5 6.5M8.5 6.5h9v9"/></symbol>
   </svg>
@@ -36,9 +34,7 @@
           <a href="#publications">Publications</a>
           <a href="#experience">Experience</a>
         </nav>
-        <button id="theme-toggle" type="button" hidden title="Switch appearance" aria-label="Switch appearance">
-          <svg class="icon" aria-hidden="true"><use href="#moon"/></svg>
-        </button>
+        {{ partialCached "theme-toggle.html" . }}
       </div>
     </div>
   </header>
@@ -62,7 +58,7 @@
       {{ $preview := .Resize "384x webp q84" }}
       {{ $large := .Process "webp q86" }}
       {{ $sources := slice }}
-      {{ range slice 128 240 384 480 640 720 }}
+      {{ range slice 128 240 300 384 480 640 720 }}
         {{ $scaled := $photo.Resize (printf "%dx webp q84" .) }}
         {{ $sources = $sources | append (printf "%s %dw" $scaled.RelPermalink $scaled.Width) }}
       {{ end }}
@@ -76,7 +72,7 @@
     </section>
     <div class="wrap">
       <section class="works" id="publications" aria-labelledby="works-heading">
-        <h2 id="works-heading">Selected publications</h2>
+        <h2 id="works-heading"><a href="{{ (site.GetPage "/paper").RelPermalink }}">Selected publications<svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></a></h2>
         {{ $hasEqualContribution := false }}
         {{ range partialCached "publications.html" site.Home }}
         {{ $webPaper := .page }}
@@ -110,18 +106,7 @@
               <span class="author">{{ if eq $person $.Title }}<strong>{{ $person }}</strong>{{ else }}{{ $person }}{{ end }}{{ if $equal }}<sup>*</sup>{{ end }}{{ if lt $i $last }},{{ end }}</span>{{ if lt $i $last }} {{ end -}}
             {{- end -}}
           </p>
-          <div class="resources" role="group" aria-label="Resources for {{ $name }}">
-            {{ if $webPaper }}
-            <a class="primary" href="{{ $webPaper.RelPermalink }}" aria-label="Read {{ $webPaper.Title }} online">Read paper<svg class="icon" aria-hidden="true"><use href="#forward"/></svg></a>
-            {{ with .project }}<a href="{{ . }}" aria-label="{{ $name }} project page">Project page</a>{{ end }}
-            {{ else }}{{ with .project }}
-            <a class="primary" href="{{ . }}" aria-label="{{ $name }} project page">Project page<svg class="icon outward" aria-hidden="true"><use href="#outward"/></svg></a>
-            {{ end }}{{ end }}
-            {{- /* Beside "Read paper", the published copy is named by where it lives. */}}
-            {{ with (.url | default .pdf) }}{{ if strings.Contains . "arxiv.org" }}<a href="{{ . }}" aria-label="{{ $name }} on arXiv">arXiv</a>{{ else }}<a href="{{ . }}" aria-label="View the {{ $name }} paper">Paper</a>{{ end }}{{ end }}
-            {{ with .code }}<a href="{{ . }}" aria-label="{{ $name }} source code">Code</a>{{ end }}
-            {{ with .bibtex }}<a href="{{ . }}" download aria-label="Download the {{ $name }} BibTeX citation">BibTeX</a>{{ end }}
-          </div>
+          {{ partial "paper-links.html" (dict "paper" . "citation" .bibtex) }}
         </article>
         {{ end }}
         {{ if $hasEqualContribution }}{{ with .Params.contribution_note }}<p class="contribution">{{ . }}</p>{{ end }}{{ end }}
@@ -130,12 +115,14 @@
         <h2 id="experience-heading">Education &amp; experience</h2>
         {{ range .Params.experience }}
         <div class="placement">
-          <span class="school-mark{{ if .monochrome }} monochrome{{ end }}" aria-hidden="true">
-            {{ with .logo }}
-              {{ $mark := resources.Get . }}
-              {{ if eq $mark.MediaType.SubType "svg" }}{{ $mark = $mark | minify }}{{ end }}
-              <img src="{{ ($mark | fingerprint).RelPermalink }}" width="56" height="56" loading="lazy" decoding="async" fetchpriority="low" alt="">
-            {{ end }}
+          {{ $logo := "" }}
+          {{ with .logo }}
+            {{ $mark := resources.Get . }}
+            {{ if eq $mark.MediaType.SubType "svg" }}{{ $mark = $mark | minify }}{{ end }}
+            {{ $logo = ($mark | fingerprint).RelPermalink }}
+          {{ end }}
+          <span class="school-mark{{ if .monochrome }} monochrome{{ end }}" aria-hidden="true"{{ with $logo }} data-logo="{{ . }}"{{ end }}>
+            {{ with $logo }}<noscript><img src="{{ . }}" width="56" height="56" alt=""></noscript>{{ end }}
           </span>
           <div class="place-copy">
             <div class="placement-heading">
@@ -157,9 +144,14 @@
     <div class="figure-toolbar">
       <h2 id="figure-dialog-title"></h2>
       <a id="figure-source">View in paper</a>
-      <button id="figure-close" type="button">Close</button>
+      <button id="figure-zoom" type="button" aria-controls="figure-stage" aria-label="Zoom in" title="Zoom in">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.75"/><path d="m16 16 5 5M7.5 10.5h6"/><path class="zoom-plus" d="M10.5 7.5v6"/></svg>
+      </button>
+      <button id="figure-close" type="button" aria-label="Close" title="Close">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
+      </button>
     </div>
-    <div class="figure-stage">
+    <div class="figure-stage" id="figure-stage" role="region" aria-label="Paper figure">
       <a id="figure-original" aria-label="Open full-resolution image" aria-describedby="figure-detail" title="Open full-resolution image">
         <img id="figure-detail" alt="">
       </a>

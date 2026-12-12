@@ -1,0 +1,16 @@
+{{- /* Enhance only the converter's local zoom links, preserving the imported markup and anchor IDs. */ -}}
+{{- $html := .html -}}
+{{- $page := .page -}}
+{{- range findRESubmatch `<a href="([\w./-]+\.png)" data-figure-zoom[^>]*><img src="(preview/[\w.-]+\.webp)"` $html -}}
+  {{- $tag := index . 0 -}}
+  {{- $path := index . 1 -}}
+  {{- $source := $page.Resources.Get $path -}}
+  {{- if strings.HasPrefix $path "/assets/" }}{{ $source = resources.Get (strings.TrimPrefix "/" $path) }}{{ end -}}
+  {{- $preview := $page.Resources.Get (index . 2) -}}
+  {{- if and $source $preview -}}
+    {{- $img := partial "reader-image.html" (dict "source" $source "large" $preview) -}}
+    {{- $replacement := printf `%s srcset="%s" sizes="%s"` $tag $img.srcset $img.sizes -}}
+    {{- $html = replace $html $tag $replacement -}}
+  {{- end -}}
+{{- end -}}
+{{- return ($html | safeHTML) -}}

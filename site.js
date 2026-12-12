@@ -1,6 +1,7 @@
 const root = document.documentElement;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const cover = document.querySelector(".cover");
+const arrival = performance.getEntriesByType?.("navigation")[0]?.type;
+const returning = arrival === "back_forward" || arrival === "reload";
 let pinned = false;
 
 const nav = document.querySelector("nav");
@@ -14,8 +15,6 @@ let destination = null;
 let bottomLink = null;
 let resizedBottomScroll = null;
 let markerLink = null;
-let markerLeft = 0;
-let markerRight = 0;
 
 function positionMarker(measure = false) {
   const focused = nav.querySelector("a:focus-visible");
@@ -24,22 +23,13 @@ function positionMarker(measure = false) {
   const track = nav.getBoundingClientRect();
   if (!track.width) return;
   const item = marker.getBoundingClientRect();
-  // Relative edges keep the rule in place while the track itself resizes.
-  const left = (item.left - track.left) / track.width;
-  const right = (track.right - item.right) / track.width;
-  let direction = left < markerLeft ? "back" : "forward";
-  if (marker === markerLink) {
-    const difference = Math.max(Math.abs(left - markerLeft), Math.abs(right - markerRight));
-    if (difference * track.width < 0.25) return;
-    direction = "align";
-  }
-  if (nav.dataset.direction !== direction) nav.dataset.direction = direction;
-  if (!markerLink || markerLeft !== left) nav.style.setProperty("--mark-left", (left * 100).toFixed(4) + "%");
-  if (!markerLink || markerRight !== right) nav.style.setProperty("--mark-right", (right * 100).toFixed(4) + "%");
+  // A fixed-width rule can travel and resize entirely on the compositor.
+  const pad = parseFloat(getComputedStyle(marker).paddingLeft);
+  nav.toggleAttribute("data-aligning", marker === markerLink);
+  nav.style.setProperty("--mark-left", (item.left - track.left + pad) + "px");
+  nav.style.setProperty("--mark-scale", (item.width - 2 * pad) / track.width);
   if (!markerLink) nav.dataset.marker = "";
   markerLink = marker;
-  markerLeft = left;
-  markerRight = right;
 }
 
 const alignMarker = () => positionMarker(true);
@@ -52,8 +42,7 @@ if ("ResizeObserver" in window) {
 }
 
 // The bar scrolls away with the cover. Once the cover has passed it comes back pinned, with the name in it.
-function pinBar() {
-  const past = cover.getBoundingClientRect().bottom <= bar.offsetHeight + 1;
+function pinBar(past) {
   if (past === pinned) return;
   const settled = bar.hasAttribute("data-settled");
   pinned = past;
@@ -67,26 +56,40 @@ function pinBar() {
     bar.setAttribute("data-leaving", "");
   }
 }
-bar.addEventListener("animationend", event => {
+function finishBarExit(event) {
   if (event.animationName !== "bar-out" || pinned) return;
   bar.removeAttribute("data-pinned");
   bar.removeAttribute("data-leaving");
-});
+}
+bar.addEventListener("animationend", finishBarExit);
+bar.addEventListener("animationcancel", finishBarExit);
 window.addEventListener("load", () => requestAnimationFrame(() => bar.setAttribute("data-settled", "")));
 
-function anchorInset(section) {
-  return parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+// Section positions change with the layout (fonts, zoom, viewport), not with each scroll tick.
+let bounds;
+function measureSections() {
+  const barHeight = bar.offsetHeight;
+  const tops = sections.map(section => section.getBoundingClientRect().top + scrollY);
+  const targets = sections.map((section, i) => tops[i] - (parseFloat(getComputedStyle(section).scrollMarginTop) || 0));
+  const limit = Math.max(0, root.scrollHeight - innerHeight);
+  // Pin at the same pixel the browser lands on, including the anchor's scroll margin.
+  const publications = targets[1];
+  return {
+    pinAt: (limit > barHeight ? Math.min(publications, limit) : publications) - 1,
+    threshold: barHeight + 24,
+    limit,
+    tops, targets
+  };
 }
 
 function updateNavigation() {
   const scroll = Math.max(0, window.scrollY);
-  pinBar();
-  const threshold = bar.offsetHeight + 24;
-  const limit = Math.max(0, root.scrollHeight - innerHeight);
+  if (!bounds || !("ResizeObserver" in window)) bounds = measureSections();
+  const { pinAt, threshold, limit, tops, targets } = bounds;
   const atEnd = scroll > 0 && Math.ceil(scroll) >= limit - 2;
   let active = 0;
-  sections.forEach((section, index) => {
-    if (section.getBoundingClientRect().top <= threshold) active = index;
+  tops.forEach((top, index) => {
+    if (top <= scroll + threshold) active = index;
   });
   if (atEnd || (bottomLink && scroll === resizedBottomScroll)) {
     active = bottomLink ? links.indexOf(bottomLink) : links.length - 1;
@@ -98,9 +101,7 @@ function updateNavigation() {
   if (destination) {
     // A native smooth scroll may pass another section on the way to the clicked anchor.
     active = links.indexOf(destination);
-    const section = sections[active];
-    const top = scroll + section.getBoundingClientRect().top - anchorInset(section);
-    if (Math.abs(scroll - Math.max(0, Math.min(top, limit))) < 2) {
+    if (Math.abs(scroll - Math.max(0, Math.min(targets[active], limit))) < 2) {
       // Several anchors may share the bottom pixel. Keep the chosen one only there.
       bottomLink = atEnd ? destination : null;
       resizedBottomScroll = null;
@@ -108,11 +109,13 @@ function updateNavigation() {
     }
   }
   if (currentLink !== links[active]) {
-    currentLink.removeAttribute("aria-current");
+    const previous = currentLink;
     currentLink = links[active];
+    positionMarker();
+    previous.removeAttribute("aria-current");
     currentLink.setAttribute("aria-current", "location");
   }
-  positionMarker();
+  pinBar(scroll >= pinAt);
   scheduled = false;
 }
 
@@ -123,28 +126,43 @@ function scheduleNavigation() {
   }
 }
 window.addEventListener("scroll", scheduleNavigation, { passive: true });
+function layoutChanged() {
+  bounds = null;
+  scheduleNavigation();
+}
+if ("ResizeObserver" in window) {
+  const layout = new ResizeObserver(layoutChanged);
+  for (const element of [document.body, bar, ...sections]) layout.observe(element);
+}
 window.addEventListener("resize", () => {
+  bounds = measureSections();
   if (bottomLink) {
-    const section = sections[links.indexOf(bottomLink)];
-    const top = section.getBoundingClientRect().top;
-    const remaining = root.scrollHeight - innerHeight - scrollY;
+    const index = links.indexOf(bottomLink);
     // Keep the explicit choice at this exact position if resizing leaves it visible and still clamped.
-    resizedBottomScroll = top < innerHeight && top - anchorInset(section) >= remaining ? scrollY : null;
+    resizedBottomScroll = bounds.tops[index] < scrollY + innerHeight && bounds.targets[index] >= bounds.limit ? scrollY : null;
   }
   alignMarker();
   scheduleNavigation();
 });
-window.addEventListener("load", scheduleNavigation);
+window.addEventListener("pageshow", layoutChanged);
 function followHash() {
   bottomLink = null;
   destination = links.find(link => link.hash === location.hash) || null;
   scheduleNavigation();
 }
 window.addEventListener("hashchange", followHash);
+// A history restoration or an interrupted glide can stop short of the anchor.
+document.addEventListener("scrollend", () => {
+  if (!destination) return;
+  updateNavigation();
+  destination = null;
+  scheduleNavigation();
+});
 function resumeScrollTracking() {
+  if (!destination && !bottomLink && !hoverLink) return;
   bottomLink = null;
   destination = null;
-  hoverLink = null;
+  if (hoverLink) { hoverLink = null; positionMarker(); }
   scheduleNavigation();
 }
 window.addEventListener("wheel", resumeScrollTracking, { passive: true });
@@ -164,15 +182,38 @@ nav.addEventListener("pointerover", event => {
 });
 nav.addEventListener("pointerleave", () => { hoverLink = null; positionMarker(); });
 nav.addEventListener("focusin", () => positionMarker());
-nav.addEventListener("focusout", scheduleNavigation);
+nav.addEventListener("focusout", () => requestAnimationFrame(() => positionMarker()));
 reducedMotion.addEventListener("change", scheduleNavigation);
-followHash();
+if (returning) scheduleNavigation();
+else followHash();
+
+// The seals are detailed SVGs. Load them together just before the experience section arrives.
+const experience = document.getElementById("experience");
+let seals;
+function loadSeals() {
+  seals?.disconnect();
+  for (const slot of experience.querySelectorAll("[data-logo]")) {
+    const img = new Image(56, 56);
+    img.alt = "";
+    img.decoding = "async";
+    img.src = slot.dataset.logo;
+    slot.removeAttribute("data-logo");
+    slot.replaceChildren(img);
+  }
+}
+if ("IntersectionObserver" in window && location.hash !== "#experience") {
+  seals = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) loadSeals();
+  }, { rootMargin: "420px 0px" });
+  seals.observe(experience);
+  nav.querySelector('a[href="#experience"]').addEventListener("click", loadSeals, { once: true });
+  window.addEventListener("beforeprint", loadSeals, { once: true });
+} else loadSeals();
 
 // Reveal entries once as they scroll into view. Anything already on screen stays put, and so does a page the
 // browser puts back where the reader left it (going back, reloading, opening a section): this script runs before
 // that scroll is restored, when everything there would still look off-screen.
-const arrival = performance.getEntriesByType?.("navigation")[0]?.type;
-const restored = arrival === "back_forward" || arrival === "reload" || Boolean(location.hash);
+const restored = returning || Boolean(location.hash);
 if ("IntersectionObserver" in window && !reducedMotion.matches && !restored) {
   const revealer = new IntersectionObserver(entries => {
     const arriving = entries.filter(entry => entry.isIntersecting)
@@ -195,6 +236,8 @@ if (dialog && typeof dialog.showModal === "function") {
   const image = document.getElementById("figure-detail");
   const original = document.getElementById("figure-original");
   const source = document.getElementById("figure-source");
+  const stage = document.getElementById("figure-stage");
+  const zoom = document.getElementById("figure-zoom");
   const close = document.getElementById("figure-close");
   const title = document.getElementById("figure-dialog-title");
   let opener = null;
@@ -211,8 +254,8 @@ if (dialog && typeof dialog.showModal === "function") {
     return { width, height, left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2 };
   }
 
+  const canAnimate = () => !reducedMotion.matches && typeof dialog.animate === "function";
   function animateFigure(thumb, returning = false) {
-    if (reducedMotion.matches || typeof dialog.animate !== "function") return null;
     const frame = dialog.getBoundingClientRect();
     const full = bitmapBounds(image);
     if (!thumb.width || !thumb.height || !full.width || !full.height) return null;
@@ -247,11 +290,29 @@ if (dialog && typeof dialog.showModal === "function") {
   }
   image.addEventListener("load", revealOriginal);
 
+  function setZoom(enlarged) {
+    stage.toggleAttribute("data-enlarged", enlarged);
+    zoom.title = enlarged ? "Fit image" : "Zoom in";
+    zoom.setAttribute("aria-label", zoom.title);
+    if (enlarged) {
+      stage.tabIndex = 0;
+      // Request the extra pixels only after the reader asks for them.
+      if (image.srcset) image.sizes = "min(142rem, 200vw - 4rem)";
+    } else {
+      stage.removeAttribute("tabindex");
+      stage.scrollTo(0, 0);
+    }
+  }
+  zoom.addEventListener("click", () => {
+    if (closing) return;
+    clearMotion();
+    setZoom(!stage.hasAttribute("data-enlarged"));
+  });
+
   function closeFigure() {
     if (!dialog.open || closing) return;
     closing = true;
-    dialog.setAttribute("data-closing", "");
-    if (reducedMotion.matches) {
+    if (!canAnimate()) {
       dialog.close();
       return;
     }
@@ -261,9 +322,13 @@ if (dialog && typeof dialog.showModal === "function") {
         return;
       }
       motion.reverse();
+    } else if (stage.hasAttribute("data-enlarged")) {
+      // A panned detail no longer matches the thumbnail's bounds.
+      motion = dialog.animate({ opacity: [1, 0] }, { duration: 180, easing: "ease-in", fill: "both" });
     } else {
       motion = animateFigure(bitmapBounds(opener.querySelector("img")), true);
     }
+    dialog.setAttribute("data-closing", "");
     if (motion) motion.onfinish = () => dialog.close();
     else dialog.close();
   }
@@ -278,6 +343,7 @@ if (dialog && typeof dialog.showModal === "function") {
     if (fetched.has(link)) return;
     fetched.add(link);
     const ahead = new Image();
+    ahead.fetchPriority = "low";
     if (link.dataset.srcset) { ahead.sizes = figureSizes; ahead.srcset = link.dataset.srcset; }
     ahead.src = link.href;
   }
@@ -295,12 +361,15 @@ if (dialog && typeof dialog.showModal === "function") {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       if (dialog.open) return;
+      never();
+      const thumbnail = link.querySelector("img");
+      const thumb = canAnimate() && bitmapBounds(thumbnail);
+      const scrollbar = innerWidth - root.clientWidth;
       clearMotion();
       opener = link;
+      setZoom(false);
       closing = false;
       dialog.removeAttribute("data-closing");
-      const thumbnail = link.querySelector("img");
-      const thumb = bitmapBounds(thumbnail);
       image.width = Number(thumbnail.getAttribute("width")) || thumbnail.naturalWidth;
       image.height = Number(thumbnail.getAttribute("height")) || thumbnail.naturalHeight;
       original.style.backgroundImage = `url("${thumbnail.currentSrc || thumbnail.src}")`;
@@ -315,10 +384,10 @@ if (dialog && typeof dialog.showModal === "function") {
       source.textContent = link.dataset.sourceLabel || "View in paper";
       title.textContent = link.dataset.label || link.dataset.paper;
       link.focus({ preventScroll: true });
-      root.style.setProperty("--scrollbar", `${innerWidth - root.clientWidth}px`);
+      root.style.setProperty("--scrollbar", `${scrollbar}px`);
       dialog.showModal();
       close.focus({ preventScroll: true });
-      motion = animateFigure(thumb);
+      if (thumb) motion = animateFigure(thumb);
       if (motion) motion.onfinish = clearMotion;
     });
   });

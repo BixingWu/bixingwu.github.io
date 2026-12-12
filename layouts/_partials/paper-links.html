@@ -1,0 +1,17 @@
+{{- $name := .paper.short_name -}}
+{{- $citation := .citation -}}
+{{- with .paper -}}
+<div class="resources" role="group" aria-label="Resources for {{ $name }}">
+  {{ with .page }}
+  <a class="primary" href="{{ .RelPermalink }}" aria-label="Read {{ $name }} online">Read paper<svg class="icon" aria-hidden="true"><use href="#forward"/></svg></a>
+  {{ else }}{{ with .project }}
+  <a class="primary" href="{{ . }}" aria-label="{{ $name }} project page">Project page<svg class="icon outward" aria-hidden="true"><use href="#outward"/></svg></a>
+  {{ end }}{{ end }}
+  <span class="paper-sources">
+    {{ if .page }}{{ with .project }}<a href="{{ . }}" aria-label="{{ $name }} project page">Project page</a>{{ end }}{{ end }}
+    {{ with (.url | default .pdf) }}{{ if strings.Contains . "arxiv.org" }}<a href="{{ . }}" aria-label="{{ $name }} on arXiv">arXiv</a>{{ else }}<a href="{{ . }}" aria-label="View the {{ $name }} paper">Paper</a>{{ end }}{{ end }}
+    {{ with .code }}<a href="{{ . }}" aria-label="{{ $name }} source code">Code</a>{{ end }}
+    {{ with $citation }}<a href="{{ . }}" download aria-label="Download the {{ $name }} BibTeX citation">BibTeX</a>{{ end }}
+  </span>
+</div>
+{{- end -}}

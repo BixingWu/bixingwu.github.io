@@ -98,8 +98,6 @@
 <body class="{{ if .IsPage }}meeting-access{{ else }}meeting-directory{{ end }}">
   {{ if .IsSection }}<a class="skip" href="#main">Skip to content</a>{{ end }}
   <svg class="symbols" aria-hidden="true">
-    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 15.1A8.6 8.6 0 0 1 8.9 3.5a8.7 8.7 0 1 0 11.6 11.6z"/></symbol>
-    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
     <symbol id="unlock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.6-1.7"/></symbol>
     <symbol id="eye" viewBox="0 0 24 24"><path d="M2.6 12S6 5.6 12 5.6 21.4 12 21.4 12 18 18.4 12 18.4 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.7"/></symbol>
@@ -118,18 +116,7 @@
       {{- end }}
     {{- end }}
   {{- end }}
-  <header class="page-bar meeting-bar">
-    <div class="wrap">
-      <div class="crumbs">
-        <a class="home-link" href="{{ site.Home.RelPermalink }}">{{ site.Title }}</a>
-        {{- if .IsPage }}
-        <span aria-hidden="true">/</span>
-        <a href="{{ $directory.RelPermalink }}">{{ $directory.Title }}</a>
-        {{- end }}
-      </div>
-      <button id="theme-toggle" type="button" hidden aria-label="Switch appearance" title="Switch appearance"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg></button>
-    </div>
-  </header>
+  {{ partial "page-bar.html" (dict "meeting" true "directory" (and .IsPage $directory)) }}
   {{ if .IsPage }}{{ .Store.Set "directory" $directory }}{{ end }}
   {{ block "main" . }}{{ end }}
 </body>

@@ -1,0 +1,16 @@
+<header class="page-bar{{ if .meeting }} meeting-bar{{ end }}">
+  <div class="wrap">
+    <div class="crumbs">
+      <a class="home-link" href="{{ site.Home.RelPermalink }}">{{ site.Title }}</a>
+      {{- with .directory }}
+      <span aria-hidden="true">/</span>
+      <a href="{{ .RelPermalink }}">{{ .Title }}</a>
+      {{- end }}
+      {{- with .current }}
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{{ . }}</span>
+      {{- end }}
+    </div>
+    {{ partialCached "theme-toggle.html" . }}
+  </div>
+</header>
