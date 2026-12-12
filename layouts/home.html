@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  {{ partial "appearance.html" (dict "entrance" true "wall" (ne .Params.cover "plain")) }}
+  {{ partial "appearance.html" (dict "entrance" true) }}
   <title>{{ .Title }}</title>
   <meta name="description" content="{{ .Description }}">
   <link rel="canonical" href="{{ .Permalink }}">
@@ -16,10 +16,8 @@
   <meta property="og:image" content="{{ $profile.portrait | absURL }}">
   <meta property="og:image:alt" content="{{ $profile.portrait_alt }}">
   {{ partial "icons.html" . }}
-  {{ partial "fonts.html" . }}
-  {{ with resources.Get "style.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
-  {{ with resources.Get "site.js" | minify | fingerprint }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
-  {{ partial "speculation.html" . }}
+  {{ partialCached "fonts.html" . }}
+  {{ with resources.Get "site.js" | minify | fingerprint }}<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" defer></script>{{ end }}
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -45,40 +43,36 @@
     </div>
   </header>
   <main id="main" tabindex="-1">
-    <section class="cover{{ if eq .Params.cover "plain" }} plain{{ end }}" id="about" aria-labelledby="profile-heading">
-      <div class="wrap cover-inner">
-        <div class="wall">
-          <div class="portrait-mount">
-            {{ with resources.Get $profile.portrait }}
-            {{ $photo := . }}
-            {{ $preview := .Resize "384x webp q84" }}
-            {{ $large := .Process "webp q86" }}
-            {{ $sources := slice }}
-            {{ range slice 240 384 480 640 }}
-              {{ $scaled := $photo.Resize (printf "%dx webp q84" .) }}
-              {{ $sources = $sources | append (printf "%s %dw" $scaled.RelPermalink $scaled.Width) }}
-            {{ end }}
-            {{ $sources = $sources | append (printf "%s %dw" $large.RelPermalink $large.Width) }}
-            <img class="portrait" src="{{ $preview.RelPermalink }}" srcset="{{ delimit $sources ", " }}"
-                 sizes="(max-width: 56rem) clamp(8.5rem, 30vw, 12.5rem), clamp(12.5rem, 19.5vw, 17.75rem)"
-                 width="{{ .Width }}" height="{{ .Height }}" fetchpriority="high" alt="{{ $profile.portrait_alt }}">
-            {{ else }}
-            <img class="portrait" src="{{ $profile.portrait }}" width="880" height="880" fetchpriority="high" alt="{{ $profile.portrait_alt }}">
-            {{ end }}
-          </div>
-        </div>
-        <div class="cover-text">
-          <h1 id="profile-heading"><span>{{ .Title }}</span></h1>
+    <section class="wrap cover" id="about" aria-labelledby="profile-heading">
+      <div class="cover-text">
+        <div class="identity">
+          <h1 id="profile-heading">{{ .Title }}</h1>
           <p class="role">{{ $profile.role }} <span>at {{ $profile.affiliation }}</span></p>
-          <div class="bio">{{ .Content }}</div>
-          <p class="profile-links">
-            <a href="mailto:{{ $profile.email }}" title="{{ $profile.email }}">Email</a>
-            {{ with $profile.scholar }}<a href="{{ . }}">Google Scholar</a>{{ end }}
-            {{ with $profile.github }}<a href="{{ . }}">GitHub</a>{{ end }}
-            {{ with $profile.cv }}<a href="{{ . }}">CV</a>{{ end }}
-          </p>
         </div>
+        <div class="bio">{{ .Content }}</div>
+        <p class="profile-links">
+          <a href="mailto:{{ $profile.email }}" title="{{ $profile.email }}">Email</a>
+          {{ with $profile.scholar }}<a href="{{ . }}">Google Scholar</a>{{ end }}
+          {{ with $profile.github }}<a href="{{ . }}">GitHub</a>{{ end }}
+          {{ with $profile.cv }}<a href="{{ . }}">CV</a>{{ end }}
+        </p>
       </div>
+      {{ with resources.Get $profile.portrait }}
+      {{ $photo := . }}
+      {{ $preview := .Resize "384x webp q84" }}
+      {{ $large := .Process "webp q86" }}
+      {{ $sources := slice }}
+      {{ range slice 128 240 384 480 640 720 }}
+        {{ $scaled := $photo.Resize (printf "%dx webp q84" .) }}
+        {{ $sources = $sources | append (printf "%s %dw" $scaled.RelPermalink $scaled.Width) }}
+      {{ end }}
+      {{ $sources = $sources | append (printf "%s %dw" $large.RelPermalink $large.Width) }}
+      <img class="portrait" src="{{ $preview.RelPermalink }}" srcset="{{ delimit $sources ", " }}"
+           sizes="(max-width: 44rem) 25vw, min(28vw, 21.4rem)"
+           width="{{ .Width }}" height="{{ .Height }}" fetchpriority="high" alt="{{ $profile.portrait_alt }}">
+      {{ else }}
+      <img class="portrait" src="{{ $profile.portrait }}" width="880" height="880" fetchpriority="high" alt="{{ $profile.portrait_alt }}">
+      {{ end }}
     </section>
     <div class="wrap">
       <section class="works" id="publications" aria-labelledby="works-heading">
@@ -87,22 +81,8 @@
         {{ range partialCached "publications.html" site.Home }}
         {{ $webPaper := .page }}
         {{ $name := .short_name }}
-        {{ $preview := .figure }}
-        {{ $full := .figure }}
-        {{ $sources := slice }}
-        {{ $width := .figure_width }}
-        {{ $height := .figure_height }}
-        {{ with .image }}
-          {{ $original := . }}
-          {{ $width = .Width }}
-          {{ $height = .Height }}
-          {{ range slice 400 800 1200 }}
-            {{ $scaled := $original.Resize (printf "%dx webp q88" .) }}
-            {{ if not $sources }}{{ $preview = $scaled.RelPermalink }}{{ end }}
-            {{ $sources = $sources | append (printf "%s %dw" $scaled.RelPermalink $scaled.Width) }}
-          {{ end }}
-        {{ end }}
         {{ $key := $name | urlize }}
+        {{ $thumb := partialCached "paper-thumbnail.html" . $key }}
         {{ $titleID := printf "paper-%s" $key }}
         {{ $figureLabel := .figure_label | default "pipeline" }}
         {{ $destination := .url }}
@@ -112,13 +92,13 @@
           <p class="venue{{ if findRE `(?i)arxiv|preprint|under review` .venue }} preprint{{ end }}">{{ .venue }}</p>
           <h3 class="paper-title" id="{{ $titleID }}"><a href="{{ $destination }}">{{ partial "paper-title.html" .title }}</a></h3>
           <figure class="paper-visual">
-            <a href="{{ .figure }}" class="figure-link" data-paper="{{ $name }}" data-label="{{ $name }} {{ $figureLabel }}"{{ with $sources }} data-srcset="{{ delimit . ", " }}, {{ $full }} {{ $width }}w"{{ end }}
+            <a href="{{ .figure }}" class="figure-link" data-paper="{{ $name }}" data-label="{{ $name }} {{ $figureLabel }}"{{ if $thumb.srcset }} data-srcset="{{ $thumb.srcset }}, {{ .figure }} {{ $thumb.width }}w"{{ end }}
                data-source="{{ .figure_source | default $destination }}" data-source-label="{{ if $webPaper }}View in paper{{ else if .project }}Project page{{ else }}View paper{{ end }}"
                aria-label="Open full-size {{ $name }} {{ $figureLabel }}" aria-describedby="{{ $titleID }}-figure">
-              <img class="paper-figure" id="{{ $titleID }}-figure" src="{{ $preview }}"
-                   {{ with $sources }}srcset="{{ delimit . ", " }}" sizes="auto, (max-width: 36rem) 92vw, (max-width: 54rem) clamp(13rem, 35vw, 17rem), min(29vw, 21.5rem)"{{ end }}
+              <img class="paper-figure" id="{{ $titleID }}-figure" src="{{ $thumb.src }}"
+                   {{ if $thumb.srcset }}srcset="{{ $thumb.srcset }}" sizes="auto, {{ $thumb.sizes }}"{{ end }}
                    {{ if $webPaper }}{{ printf `style="view-transition-name: figure-%s"` $key | safeHTMLAttr }}{{ end }}
-                   width="{{ $width }}" height="{{ $height }}" loading="lazy" decoding="async" alt="{{ .figure_alt }}">
+                   width="{{ $thumb.width }}" height="{{ $thumb.height }}" loading="lazy" decoding="async" alt="{{ .figure_alt }}">
             </a>
           </figure>
           <p class="authors">
@@ -151,7 +131,11 @@
         {{ range .Params.experience }}
         <div class="placement">
           <span class="school-mark{{ if .monochrome }} monochrome{{ end }}" aria-hidden="true">
-            {{ with .logo }}<img src="{{ . }}?v={{ substr (sha256 (readFile .)) 0 12 }}" width="56" height="56" loading="lazy" alt="">{{ end }}
+            {{ with .logo }}
+              {{ $mark := resources.Get . }}
+              {{ if eq $mark.MediaType.SubType "svg" }}{{ $mark = $mark | minify }}{{ end }}
+              <img src="{{ ($mark | fingerprint).RelPermalink }}" width="56" height="56" loading="lazy" decoding="async" fetchpriority="low" alt="">
+            {{ end }}
           </span>
           <div class="place-copy">
             <div class="placement-heading">

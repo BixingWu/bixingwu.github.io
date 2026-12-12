@@ -6,11 +6,12 @@
 .paper-body :is(.ltx_title_subsection, .ltx_title_subsubsection, .ltx_title_paragraph), .paper-native > h3 { margin: 1.7rem 0 .45rem; font-size: 1.0625rem; letter-spacing: -.008em; }
 .paper-body :is(.ltx_title_subsubsection, .ltx_title_paragraph, .ltx_runin) { font-size: 1rem; }
 .paper-body .ltx_runin { margin: 1.1em 0 .25em; }
-.paper-body .ltx_title > .ltx_tag { margin-inline-end: .24em; }
-.paper-body .ltx_title_abstract { margin: 0 0 .55rem; font-size: 1.45rem; letter-spacing: -.012em; }
-.paper-body .ltx_p, .paper-native > p { margin: .66em 0; }
+.paper-body .ltx_title > .ltx_tag { margin-inline-end: .28em; color: var(--quiet); font-variant-numeric: lining-nums; }
+.paper-body .ltx_title_abstract { margin: 0 0 .7rem; font-size: clamp(1.5rem, 2.12vw, 1.8rem); letter-spacing: -.015em; }
+.paper-body .ltx_p, .paper-native > p { margin: .76em 0; }
+.paper-body :is(h2,h3,h4) { text-wrap: balance; }
 /* Measures are given in ems, the width of 72 (captions: 82) of the type's figures, so a line keeps its length while
-   the type is still on its way (fonts.html). */
+   the type is still on its way (fonts/faces.css). */
 .paper-body :is(p.ltx_p, .ltx_itemize, .ltx_enumerate), .paper-native > :is(p, ol, ul, blockquote) { max-inline-size: 39.672em; }
 .paper-native > h2:first-child { margin-top: 0; }
 .paper-native img { max-width: 100%; height: auto; }
@@ -53,7 +54,7 @@
 .paper-body .ltx_graphics { display: block; width: 100%; max-width: 100%; height: auto; margin-inline: auto; background: transparent; mix-blend-mode: multiply; }
 .paper-body figure > a[data-figure-zoom] { display: block; padding: clamp(.45rem, 1.3vw, .85rem); background: var(--figure-paper); box-shadow: 0 0 0 1px var(--rule); cursor: zoom-in; isolation: isolate; }
 .paper-body figure > a[data-figure-zoom]:is(:hover, :focus-visible) { box-shadow: 0 0 0 1px var(--rule-strong); }
-.paper-body .ltx_caption { max-inline-size: 54.365em; color: var(--quiet); font-family: var(--text-face); font-size: .875rem; line-height: 1.53; text-align: start; }
+.paper-body .ltx_caption { max-inline-size: 54.365em; color: var(--quiet); font-family: var(--text-face); font-size: .875rem; line-height: 1.6; text-align: start; }
 .paper-body .ltx_caption:not(:first-child) { margin-block-start: .65rem; }
 .paper-body .ltx_caption:not(:last-child) { margin-block-end: .6rem; }
 :is(.paper-body .ltx_caption, [data-figure-caption]) > .ltx_tag { color: var(--ink); font-weight: 600; }
@@ -66,10 +67,10 @@
 .paper-body .ltx_flex_table > .ltx_flex_cell + .ltx_flex_cell { margin-block-start: 1.2rem; }
 
 .paper-body .ltx_transformed_inner { display: block; }
-.paper-body .paper-scroll { min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+.paper-body .paper-scroll { min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; }
 .paper-body .paper-scroll:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .paper-body .ltx_tabular { width: max-content; max-width: 100%; margin-inline: auto; border-block: 1px solid var(--quiet); border-collapse: collapse; font-family: var(--text-face); font-size: .875rem; line-height: 1.4; font-variant-numeric: tabular-nums; overflow-wrap: normal; }
-.paper-body .ltx_tabular :is(th, td) { padding: .34em .53em; vertical-align: middle; text-align: start; }
+.paper-body .ltx_tabular :is(th, td) { padding: .41em .53em; vertical-align: middle; text-align: start; }
 .paper-body .ltx_tabular :is(th, td)[style*="--ltx-bg-color"],
 .paper-body .ltx_tabular :is(th, td):has([style*="--ltx-bg-color"]) { background: var(--surface); }
 .paper-body .ltx_tabular .ltx_delta { margin-inline-start: .22em; font-size: .78em; }
@@ -93,7 +94,7 @@
 .paper-body .ltx_listingline { padding: .13em 0; font-size: .86em; line-height: 1.5; }
 
 .paper-body .ltx_biblist { padding: 0; list-style: none; font-size: .94em; }
-.paper-body .ltx_bibitem { position: relative; margin-block: .9em; padding-inline-start: 2.75em; }
+.paper-body .ltx_bibitem { position: relative; margin-block: 1em; padding-inline-start: 2.75em; line-height: 1.52; }
 .paper-body .ltx_tag_bibitem { position: absolute; inset-inline-start: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .paper-body .ltx_bib_title { color: var(--ink); }
 .paper-body .ltx_bib_cited { display: block; margin-top: .12em; font-size: .88em; color: var(--quiet); }

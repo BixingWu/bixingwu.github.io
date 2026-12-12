@@ -3,7 +3,7 @@
 No text on the site is set lighter than Regular, so whatever in a font serves only those weights is dropped: the
 outline deltas, the kerning and spacing deltas, the named instances below the default. Everything else is kept as it
 was, so from Regular up the font draws, spaces and kerns exactly as before. Newsreader comes out about a quarter
-smaller, Geist about a fifth. fonts.html declares the trimmed range (font-weight: 400 ...).
+smaller, Geist about a fifth. assets/fonts/faces.css declares the trimmed range (font-weight: 400 ...).
 
     pip install fonttools brotli
     python3 tools/trim-fonts.py assets/fonts/newsreader-*.woff2 assets/fonts/geist-*.woff2

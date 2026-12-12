@@ -1,9 +1,10 @@
 {{ define "main" }}
   <main id="main" class="wrap directory-main" tabindex="-1">
-    <h1 class="page-title">{{ .Title }}</h1>
     {{ $projects := where (where .RegularPages "Params.project" "ne" nil) "Params.report_id" "ne" nil }}
+    {{ $lead := .Params.lead | default "Slides from our group meetings. Each project opens with the code or link shared by the presenter." }}
+    {{ if not (or $projects .Params.private_pages) }}{{ $lead = "No group meetings are listed yet." }}{{ end }}
+    {{ partial "index-title.html" (dict "title" .Title "lead" $lead) }}
     {{ if or $projects .Params.private_pages }}
-    <p class="directory-lead">{{ .Params.lead | default "Slides from our group meetings. Each project opens with the code or link shared by the presenter." }}</p>
     <ul id="meeting-projects" aria-label="{{ .Title }}">
       {{ range sort $projects "Params.project" }}
       <li>
@@ -31,19 +32,6 @@
       {{ end }}
     </ul>
     <p class="directory-note">Decrypted in your browser. A code you enter stays on your device.</p>
-    <script>
-      /* Mark the projects this browser has opened before. Only whether a code is saved is used here. */
-      for (const link of document.querySelectorAll(".meeting-project[data-report]")) {
-        let opened = false;
-        try { opened = Boolean(localStorage.getItem("slides:access:" + link.dataset.report)); } catch { /* Storage is unavailable. */ }
-        if (!opened) continue;
-        link.classList.add("is-open");
-        link.querySelector(".project-state").textContent = "Opened on this device";
-        link.querySelector(".project-access use").setAttribute("href", "#unlock");
-      }
-    </script>
-    {{ else }}
-    <p class="directory-lead">No group meetings are listed yet.</p>
     {{ end }}
   </main>
 {{ end }}

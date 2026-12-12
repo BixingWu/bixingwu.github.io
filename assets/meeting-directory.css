@@ -1,28 +1,31 @@
 /* Group meetings. The front page's two axes again: what a thing is on the left, its name on the right. */
 .meeting-directory { min-height: 100vh; min-height: 100svh; }
-.meeting-browse { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; color: var(--bar-ink); font-size: .875rem; font-weight: 500; text-decoration: none; }
+.meeting-browse { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; color: var(--blue); font-size: .875rem; font-weight: 600; text-decoration: none; }
 .meeting-browse:hover { text-decoration: none; }
 .meeting-browse .icon { width: .95rem; height: .95rem; }
-.meeting-browse { color: var(--blue); font-weight: 600; }
-.directory-main { padding-block: clamp(2.6rem, 6.2vw, 5.2rem) clamp(2.5rem, 6vw, 4.5rem); }
-.directory-lead { max-width: 24em; margin: clamp(1.3rem, 2.6vw, 2rem) 0 0 calc(var(--plate-width) + var(--column-gap)); color: var(--ink); font: 400 clamp(1.2rem, 1.75vw, 1.5rem)/1.36 var(--serif-face); letter-spacing: -.01em; text-wrap: pretty; }
+.directory-main { --plate-width: 22%; --column-gap: clamp(1rem, 3vw, 2.5rem); max-width: 62.5rem; padding-block: clamp(2.6rem, 7vw, 6.25rem) clamp(2.5rem, 6vw, 4.5rem); }
+.directory-lead { max-width: 26em; margin-top: clamp(1rem, 2vw, 1.55rem); color: var(--body); font: 400 clamp(1.2rem, 1.68vw, 1.5rem)/1.44 var(--serif-face); letter-spacing: -.004em; text-wrap: pretty; }
 .directory-note { margin: 1.15rem 0 0 calc(var(--plate-width) + var(--column-gap)); color: var(--quiet); font-size: .8125rem; line-height: 1.5; }
-/* The list opens under a full rule, as a section does on the front page. */
+/* This edge stays in place as a directory entry opens. */
 #meeting-projects { position: relative; list-style: none; margin: clamp(2.3rem, 4.8vw, 3.8rem) 0 0; padding: 0; border-bottom: 1px solid var(--rule); }
-#meeting-projects::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--ink); transform-origin: left; view-transition-name: sheet-rule; }
+#meeting-projects::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--section-rule); transform-origin: left; view-transition-name: sheet-rule; }
 #meeting-projects li + li { border-top: 1px solid var(--rule); }
-.meeting-project { display: grid; grid-template-columns: var(--plate-width) minmax(0, 1fr) auto auto; align-items: baseline; padding-block: clamp(1.25rem, 2.2vw, 1.6rem); color: var(--ink); text-decoration: none; }
+.meeting-project { display: grid; grid-template-columns: var(--plate-width) minmax(0, 1fr) auto auto; align-items: baseline; padding-block: clamp(1.35rem, 2.5vw, 2rem); color: var(--ink); text-decoration: none; }
 .meeting-project:hover { text-decoration: none; }
 .meeting-project:focus-visible { outline-offset: -2px; }
-.project-kind { color: var(--quiet); font-size: .875rem; }
-.project-name { justify-self: start; margin-left: var(--column-gap); font: 500 clamp(1.5rem, 2.4vw, 2.05rem)/1.12 var(--serif-face); letter-spacing: -.016em; overflow-wrap: anywhere; view-transition-class: entry-name; }
+.project-kind, .gate-kind { color: var(--blue); font-size: .84rem; font-weight: 500; letter-spacing: .025em; }
+.project-name { justify-self: start; margin-left: var(--column-gap); font: 450 clamp(1.72rem, 2.7vw, 2.32rem)/1.12 var(--serif-face); letter-spacing: -.023em; text-wrap: balance; overflow-wrap: anywhere; view-transition-class: entry-name; }
 .meeting-project:is(:hover, :focus-visible) .project-name { color: var(--blue); }
 .project-access { display: inline-flex; align-items: baseline; gap: .4rem; margin-left: 1.5rem; color: var(--quiet); font-size: .8125rem; white-space: nowrap; }
 .project-access .icon { position: relative; top: .12em; width: .85rem; height: .85rem; }
 /* A project this device has opened before says so, in the one colour. */
 .meeting-project.is-open .project-access { color: var(--blue); }
-.project-arrow { position: relative; top: .1rem; width: 1.05rem; height: 1.05rem; margin-left: clamp(1.1rem, 2.4vw, 2rem); color: var(--ink); }
+.project-arrow { position: relative; top: .1rem; width: 1.2rem; height: 1.2rem; margin-left: clamp(1.1rem, 2.4vw, 2rem); color: var(--ink); }
 .meeting-project:is(:hover, :focus-visible) .project-arrow { color: var(--blue); }
+@media (max-width: 42rem) {
+  .meeting-directory .directory-note { margin-left: 0; }
+  .meeting-project .project-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 @media (max-width: 36rem) {
   .directory-lead, .directory-note { margin-left: 0; }
   /* What it is and whether it is open share the first line; the name takes the second. */
@@ -32,24 +35,20 @@
   .project-name { grid-area: 2 / 1; margin-left: 0; }
   .project-arrow { grid-area: 2 / 2; justify-self: end; margin-left: 1rem; }
 }
-@media (max-width: 26rem) {
-  /* On a narrow phone the lock alone carries the state; the words stay available to screen readers. */
-  .project-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .meeting-project .project-name, .project-arrow, .project-access { transition: color .2s var(--ease), translate .32s var(--expo); }
   .meeting-project:is(:hover, :focus-visible) .project-arrow { translate: .25rem 0; }
   .meeting-browse .icon { transition: translate .32s var(--expo); }
   .meeting-browse:is(:hover, :focus-visible) .icon { translate: .22rem 0; }
   /* Arriving: the rule draws out from the margin and the entries settle under it in turn. */
-  #meeting-projects::before { animation: directory-rule 1.1s var(--expo) backwards; }
-  #meeting-projects li { animation: directory-rise .8s var(--out) backwards; }
+  #meeting-projects::before { animation: directory-rule .78s var(--expo) backwards; }
+  #meeting-projects li { animation: directory-rise .5s var(--out) backwards; }
   #meeting-projects li:nth-child(1) { animation-delay: .1s; }
   #meeting-projects li:nth-child(2) { animation-delay: .17s; }
   #meeting-projects li:nth-child(3) { animation-delay: .24s; }
   #meeting-projects li:nth-child(n+4) { animation-delay: .31s; }
   @keyframes directory-rule { from { scale: 0 1; } }
-  @keyframes directory-rise { from { opacity: 0; translate: 0 .6rem; } }
+  @keyframes directory-rise { from { opacity: .3; translate: 0 .5rem; } }
 
   /* An entry and the locked page it opens are two sheets of one register. Between them the name is carried:
      out of its entry to where the title stands, and back while the page is still locked. */

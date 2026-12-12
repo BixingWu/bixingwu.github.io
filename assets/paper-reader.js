@@ -1,42 +1,5 @@
 (() => {
   const root = document.documentElement;
-  const theme = document.getElementById("theme-toggle");
-  if (theme) {
-    const system = matchMedia("(prefers-color-scheme: dark)");
-    const dark = () => root.dataset.theme ? root.dataset.theme === "dark" : system.matches;
-    function updateThemeButton() {
-      const label = dark() ? "Switch to light appearance" : "Switch to dark appearance";
-      theme.title = label;
-      theme.setAttribute("aria-label", label);
-      theme.querySelector("use")?.setAttribute("href", dark() ? "#sun" : "#moon");
-    }
-    function switchTheme() {
-      const mode = dark() ? "light" : "dark";
-      root.dataset.theme = mode;
-      try { localStorage.setItem("appearance", mode); } catch { /* Keep this page's choice. */ }
-      // The browser's chrome follows the choice.
-      for (const tint of document.querySelectorAll('meta[name="theme-color"]')) {
-        if (tint.dataset[mode]) tint.content = tint.dataset[mode];
-        tint.media = tint.media.includes("max-width") ? "(max-width: 56rem)" : "";
-      }
-      updateThemeButton();
-    }
-    theme.addEventListener("click", () => {
-      // The whole page changes as one picture (style.css).
-      root.dataset.switching = "";
-      if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        switchTheme();
-        document.body.offsetWidth; // The new colours are set before easing returns.
-        delete root.dataset.switching;
-        return;
-      }
-      document.startViewTransition(switchTheme).finished.finally(() => delete root.dataset.switching);
-    });
-    system.addEventListener("change", updateThemeButton);
-    document.addEventListener("prerenderingchange", updateThemeButton);
-    updateThemeButton();
-    theme.hidden = false;
-  }
 
   const paper = document.querySelector(".paper-body");
   if (!paper) return;
@@ -112,7 +75,11 @@
   // Until then a jump is made at once rather than glided (style.css).
   if (root.hasAttribute("data-deferred")) {
     const blocks = paper.querySelectorAll(".ltx_p, .ltx_bibitem, figure, table.ltx_equation, table.ltx_equationgroup");
-    const idle = window.requestIdleCallback || (callback => setTimeout(() => callback({ timeRemaining: () => 6 }), 40));
+    // A timeout has no idle deadline. Give it a real budget so a long paper still yields between batches.
+    const idle = window.requestIdleCallback || (callback => setTimeout(() => {
+      const end = performance.now() + 8;
+      callback({ timeRemaining: () => end - performance.now() });
+    }, 32));
     const askForType = () => new Promise(done => idle(() => {
       // Formulas are set in their own face, and ask nothing of the paper's.
       let text = "";
@@ -123,7 +90,8 @@
     }));
     let next = 0;
     const setSome = deadline => {
-      while (next < blocks.length && deadline.timeRemaining() > 3) {
+      const endTime = performance.now() + 8;
+      while (next < blocks.length && deadline.timeRemaining() > 3 && performance.now() < endTime) {
         for (const end = Math.min(next + 12, blocks.length); next < end; next++) blocks[next].setAttribute("data-set", "");
         void paper.offsetHeight; // Laid out here, in the idle time, rather than in the next frame.
       }
@@ -320,7 +288,7 @@
     fetched.add(link.href);
     new Image().src = link.href;
   };
-  const frugal = Boolean(navigator.connection?.saveData);
+  const frugal = navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType);
   let intent = 0;
   const soon = event => {
     const link = event.target.closest?.("a[data-figure-zoom]");
@@ -329,6 +297,7 @@
   };
   article.addEventListener("pointerover", event => { if (event.pointerType === "mouse") soon(event); });
   article.addEventListener("focusin", soon);
+  article.addEventListener("focusout", () => clearTimeout(intent));
   article.addEventListener("pointerout", () => clearTimeout(intent));
   article.addEventListener("pointerdown", event => {
     if (event.pointerType === "mouse") fetchAhead(event.target.closest?.("a[data-figure-zoom]"));

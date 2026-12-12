@@ -11,7 +11,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  {{ partial "appearance.html" dict }}
+  {{- /* Set the mobile contents and deferred layout before the article is painted. */}}
+  {{ if .IsPage }}
+    {{ $init := resources.FromString "reader-init.js" `
+      {
+        const contents = document.getElementById("paper-contents");
+        contents.classList.add("interactive-contents");
+        if (matchMedia("(max-width: 54rem)").matches) contents.open = false;
+        const arrival = performance.getEntriesByType?.("navigation")[0]?.type;
+        if (arrival === "navigate" && !location.hash && CSS.supports("(overflow-anchor: auto) and (content-visibility: auto)")) document.documentElement.dataset.deferred = "";
+      }
+    ` | minify | fingerprint }}
+    {{ .Store.Set "reader-init" $init }}
+  {{ end }}
+  {{ partial "appearance.html" (dict "reader" (.Store.Get "reader-init")) }}
   <title>{{ $title }} · {{ site.Title }}</title>
   <meta name="description" content="{{ .Description }}">
   <link rel="canonical" href="{{ .Permalink }}">
@@ -27,12 +40,12 @@
   {{ with .reader_pdf }}<meta name="citation_pdf_url" content="{{ . | absURL }}">{{ end }}
   {{ end }}
   {{ partial "icons.html" . }}
-  {{ partial "fonts.html" . }}
-  {{ with resources.Get "style.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
-  {{ with resources.Get "assets/paper-reader.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
-  {{ if .IsPage }}{{ with resources.Get "assets/paper-content.css" }}<link rel="stylesheet" href="{{ (. | minify | fingerprint).RelPermalink }}">{{ end }}{{ end }}
-  {{ with resources.Get "assets/paper-reader.js" | minify | fingerprint }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
-  {{ partial "speculation.html" . }}
+  {{ partialCached "fonts.html" . }}
+  {{ with resources.Get "assets/paper-reader.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">{{ end }}
+  {{ if .IsPage }}
+    {{ with resources.Get "assets/paper-content.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">{{ end }}
+    {{ with resources.Get "assets/paper-reader.js" | minify | fingerprint }}<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" defer></script>{{ end }}
+  {{ end }}
 </head>
 <body class="reader{{ if .IsPage }} reader-single{{ end }}">
   <a class="skip" href="#main">Skip to content</a>

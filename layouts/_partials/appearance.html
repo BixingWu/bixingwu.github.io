@@ -1,71 +1,20 @@
-{{- /* Runs before first paint: applies a saved light or dark choice and tints the browser chrome to match.
-       "entrance" lets a page's opening animation play once per visit, for a visitor arriving from elsewhere. "wall" starts the chrome in the haze
-       of the front page's wall on small screens, where the wall is what lies under it. */ -}}
-{{- if .wall }}
-<meta name="theme-color" content="#8ba8d0" media="(max-width: 56rem) and (prefers-color-scheme: light)" data-light="#8ba8d0" data-dark="#294368">
-<meta name="theme-color" content="#294368" media="(max-width: 56rem) and (prefers-color-scheme: dark)" data-light="#8ba8d0" data-dark="#294368">
+{{- /* Use the same bytes for the inline script and its CSP hash in both Hugo build modes. */ -}}
+{{- $boot := resources.Get "assets/appearance.js" -}}
+{{- if .directory }}{{ $boot = slice $boot (resources.Get "assets/meeting-directory.js") | resources.Concat "directory.js" }}{{ end }}
+{{- $boot = $boot | minify | fingerprint -}}
+{{- /* Sandboxed documents inherit the outer policy and add their own stricter limits. */ -}}
+{{- if .private }}
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'">
+{{- else }}
+{{- $rules := false }}
+{{- if not .directory }}
+{{- $rules = partialCached "speculation.html" . }}
+<meta name="referrer" content="same-origin">
 {{- end }}
-<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" data-light="#fbfaf7" data-dark="#0b0d13">
-<meta name="theme-color" content="#0b0d13" media="(prefers-color-scheme: dark)" data-light="#fbfaf7" data-dark="#0b0d13">
-<script>
-  {
-    const applyAppearance = () => {
-      try {
-        const appearance = localStorage.getItem("appearance");
-        if (appearance === "dark" || appearance === "light") {
-          document.documentElement.dataset.theme = appearance;
-          for (const tint of document.querySelectorAll('meta[name="theme-color"]')) {
-            tint.content = tint.dataset[appearance];
-            tint.media = tint.media.includes("max-width") ? "(max-width: 56rem)" : "";
-          }
-        }
-      } catch { /* Use system appearance when storage is unavailable. */ }
-    };
-    applyAppearance();
-    // A page readied ahead of the visit (speculation.html) takes up any change of appearance made while it waited.
-    if (document.prerendering) document.addEventListener("prerenderingchange", applyAppearance, { once: true });
-  }
-  // In-page jumps glide once the reader has pressed something; the browser's own scrolling on arrival stays immediate.
-  for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => { document.documentElement.dataset.glide = ""; }, { once: true, capture: true });
-  // A paper's figure is carried to the next page only when most of it is in view at both ends, with nothing open
-  // over it. Otherwise it fades with its page rather than flying in from off-screen or out from under an enlargement.
-  {
-    const carry = event => {
-      if (!event.viewTransition) return;
-      const covered = Boolean(document.querySelector("dialog[open]"));
-      for (const figure of document.querySelectorAll('img[style*="view-transition-name"]')) {
-        const box = figure.getBoundingClientRect();
-        const seen = Math.min(box.bottom, innerHeight) - Math.max(box.top, 0);
-        figure.toggleAttribute("data-fades", covered || seen <= box.height / 2);
-      }
-    };
-    addEventListener("pageswap", carry);
-    addEventListener("pagereveal", carry);
-  }
-  {{- if .entrance }}
-  try {
-    // Coming from another page of the site, the visitor is already in: the page simply fades in. Sent to a section,
-    // they find it there.
-    if (sessionStorage.getItem("entered") || document.referrer.startsWith(location.origin + "/") || location.hash) document.documentElement.dataset.entered = "";
-    sessionStorage.setItem("entered", "1");
-  } catch { /* Without storage the entrance simply plays again. */ }
-  // The entrance waits for what it shows: the words for their type, the painting for its picture (style.css). Whatever
-  // is not ready a moment after the page first appears goes on without it.
-  if (!("entered" in document.documentElement.dataset) && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
-    const root = document.documentElement;
-    const waiting = new Set(["type", "art"]);
-    const ready = part => {
-      waiting.delete(part);
-      if (waiting.size) root.dataset.waiting = [...waiting].join(" ");
-      else delete root.dataset.waiting;
-    };
-    root.dataset.waiting = "type art";
-    addEventListener("DOMContentLoaded", () => {
-      Promise.all(["1em Newsreader", "1em Geist"].map(font => document.fonts.load(font))).finally(() => ready("type"));
-      const art = document.querySelector(".portrait");
-      (art ? art.decode() : Promise.resolve()).catch(() => {}).finally(() => ready("art"));
-    });
-    requestAnimationFrame(() => setTimeout(() => { ready("type"); ready("art"); }, 600));
-  }
-  {{- end }}
-</script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' '{{ $boot.Data.Integrity }}'{{ with .reader }} '{{ .Data.Integrity }}'{{ end }}{{ with $rules }} '{{ .Data.Integrity }}'{{ end }}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
+{{ with $rules }}<script type="speculationrules">{{ .Content | safeHTML }}</script>{{ end }}
+{{- end }}
+<meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" data-light="#faf9f6" data-dark="#141719">
+<meta name="theme-color" content="#141719" media="(prefers-color-scheme: dark)" data-light="#faf9f6" data-dark="#141719">
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+<script{{ if .entrance }} data-entrance{{ end }}>{{ $boot.Content | safeJS }}</script>

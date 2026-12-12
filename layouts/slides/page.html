@@ -40,21 +40,39 @@
           <p id="unlock-status" role="status" aria-live="polite"></p>
           <p id="access-help">Decrypted in your browser. The code is not sent to any server.</p>
         </div>
-        <label class="gate-remember"><input id="remember-code" type="checkbox" checked>Remember on this device</label>
+        <label class="gate-remember"><input id="remember-code" type="checkbox" autocomplete="off">Remember on this device</label>
       </form>
       <noscript>Enable JavaScript to decrypt {{ if $privatePage }}this page{{ else }}these slides{{ end }} on your device.</noscript>
     </div>
   </section>
   <script>
-    /* Before the first paint: a browser that can open this by itself shows progress instead of the form. */
+    /* Before the first paint. A share link's code (taken out of the address in slides/baseof.html) is filled in and waits
+       for the reader to open it, so something that only loads the link, such as a mail scanner, never decrypts the page.
+       A device that already holds a code for this page opens it by itself, link or not, and shows progress instead of
+       the form. */
     (() => {
       const gate = document.getElementById("slides-gate");
-      let able = location.hash.slice(1).split("&").some(part => part.startsWith("p="));
-      try { able = able || Boolean(localStorage.getItem("slides:access:" + gate.dataset.id)); } catch { /* Storage is unavailable. */ }
-      if (!able) return;
+      const linked = typeof window.slidesLink === "string";
+      /* A code as slides-gate.js reads one (canonicalCode): any width or case, i and l as 1, o as 0, spaces and dashes left out. */
+      const whole = value => /^[0123456789abcdefghjkmnpqrstvwxyz]{12}$/.test((value || "").normalize("NFKC").toLowerCase()
+        .replace(/[il]/g, "1").replace(/o/g, "0").replace(/[\s\p{Dash_Punctuation}]/gu, ""));
+      let saved = false;
+      try { saved = whole(localStorage.getItem("slides:access:" + gate.dataset.id)); } catch { /* Storage is unavailable. */ }
+      /* Start known visits in parallel. A visitor without a code only needs the sheet. */
+      if (window.isSecureContext && window.fetch && (saved || (linked && whole(window.slidesLink) && !navigator.connection?.saveData))) {
+        window.slidesDeck = fetch(gate.dataset.payload, { mode: "same-origin", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", priority: "low" });
+        window.slidesDeck.catch(() => { /* slides-gate.js asks again. */ });
+      }
+      if (linked && !saved) {
+        /* Only what reads as a whole code is filled in. slides-gate.js says what is wrong with the rest. */
+        if (whole(window.slidesLink)) document.getElementById("access-key").value = window.slidesLink;
+        return;
+      }
+      if (!saved) return;
       gate.dataset.state = "opening";
-      /* If the main script never arrives, give the form back. */
-      setTimeout(() => { if (!("ready" in gate.dataset)) gate.dataset.state = "idle"; }, 5000);
+      /* If the main script never arrives, give the form back once the page has finished loading without it. A slow
+         connection is not a missing script: until then the page keeps opening. */
+      addEventListener("load", () => { if (!("ready" in gate.dataset)) gate.dataset.state = "idle"; });
     })();
     (() => {
       const sheet = document.getElementById("gate-heading");
@@ -76,6 +94,32 @@
       });
     })();
   </script>
+  {{- /* The viewer is offline. Supply only presentation rules, after its restrictive policy. */}}
+  <template id="viewer-styles"><style>
+    {{ if $privatePage }}
+    body.reader .paper-lead h1 { font-size: clamp(1.85rem, 3.65vw, 3rem); line-height: 1.24; text-wrap: balance; }
+    body.reader .paper-body.paper-native { font-size: clamp(1.05rem, 1rem + .18vw, 1.15rem); line-height: 1.84; }
+    body.reader .paper-native > h2 { font-size: clamp(1.46rem, 2.12vw, 1.8rem); line-height: 1.34; text-wrap: balance; }
+    body.reader .paper-native > h3 { line-height: 1.46; text-wrap: pretty; }
+    body.reader .paper-native code { overflow-wrap: anywhere; }
+    .reader #copy-private-project { min-height: 2.75rem; align-items: center; margin: 0; }
+    #paper-contents :is(summary, a):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+    @media (max-width: 54rem) {
+      .reader #paper-contents li a { padding-block: .76rem; }
+      .reader .paper-body.paper-native ol { padding-inline-start: 1.3em; }
+    }
+    {{ else }}
+    #slides a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+    #slide-previews .preview-number { font-size: .76rem; font-variant-numeric: tabular-nums; }
+    @media (prefers-reduced-motion: no-preference) {
+      #slide-previews .preview-paper { transition: box-shadow .18s ease-out; }
+      #slide-previews[data-drawer] { animation-duration: .24s; animation-timing-function: cubic-bezier(.22,.68,.24,1); }
+    }
+    @media (forced-colors: active) {
+      #slide-previews [aria-current="page"] .preview-paper { outline: 2px solid Highlight; }
+    }
+    {{ end }}
+  </style></template>
   <iframe id="slide-viewer" title="{{ if $privatePage }}Private project{{ else }}{{ with .Params.project }}{{ . }} presentation{{ else }}Shared presentation{{ end }}{{ end }}" sandbox="allow-scripts"{{ if $privatePage }} allow="autoplay" allowfullscreen{{ end }} referrerpolicy="no-referrer" hidden></iframe>
 </main>
 {{ if not $privatePage }}

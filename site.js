@@ -1,58 +1,7 @@
 const root = document.documentElement;
-const toggle = document.getElementById("theme-toggle");
-const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const tints = document.querySelectorAll('meta[name="theme-color"]');
-const narrow = window.matchMedia("(max-width: 56rem)");
 const cover = document.querySelector(".cover");
 let pinned = false;
-
-function currentTheme() {
-  return root.dataset.theme || (systemTheme.matches ? "dark" : "light");
-}
-
-function updateToggle() {
-  const dark = currentTheme() === "dark";
-  const label = dark ? "Switch to light appearance" : "Switch to dark appearance";
-  toggle.setAttribute("aria-label", label);
-  toggle.title = label;
-  toggle.querySelector("use").setAttribute("href", dark ? "#sun" : "#moon");
-  tintChrome();
-}
-
-// The browser's own chrome continues whatever is under it: the wall while a phone shows the cover, the page after.
-function tintChrome() {
-  const dark = currentTheme() === "dark";
-  const onWall = narrow.matches && !pinned && !cover.classList.contains("plain");
-  const colour = onWall ? (dark ? "#294368" : "#8ba8d0") : (dark ? "#0b0d13" : "#fbfaf7");
-  for (const tint of tints) {
-    tint.removeAttribute("media");
-    tint.content = colour;
-  }
-}
-narrow.addEventListener("change", tintChrome);
-
-function switchTheme() {
-  root.dataset.theme = currentTheme() === "dark" ? "light" : "dark";
-  try { localStorage.setItem("appearance", root.dataset.theme); } catch { /* Keep the choice for this page. */ }
-  updateToggle();
-}
-
-toggle.hidden = false;
-toggle.addEventListener("click", () => {
-  // The whole page changes as one picture (style.css).
-  root.dataset.switching = "";
-  if (!document.startViewTransition || reducedMotion.matches) {
-    switchTheme();
-    document.body.offsetWidth; // The new colours are set before easing returns.
-    delete root.dataset.switching;
-    return;
-  }
-  document.startViewTransition(switchTheme).finished.finally(() => delete root.dataset.switching);
-});
-updateToggle();
-systemTheme.addEventListener("change", updateToggle);
-document.addEventListener("prerenderingchange", updateToggle);
 
 const nav = document.querySelector("nav");
 const links = Array.from(nav.querySelectorAll("a"));
@@ -108,7 +57,6 @@ function pinBar() {
   if (past === pinned) return;
   const settled = bar.hasAttribute("data-settled");
   pinned = past;
-  tintChrome();
   if (past) {
     bar.removeAttribute("data-leaving");
     // A page that loads part-way down already has its bar.
@@ -231,14 +179,13 @@ if ("IntersectionObserver" in window && !reducedMotion.matches && !restored) {
       .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
     arriving.forEach((entry, index) => {
       // Entries that arrive together follow one another by a beat.
-      entry.target.style.setProperty("--delay", `${Math.min(index, 3) * 70}ms`);
-      entry.target.classList.add("is-visible");
+      entry.target.style.setProperty("--delay", `${Math.min(index, 3) * 45}ms`);
+      entry.target.classList.add("reveal");
       revealer.unobserve(entry.target);
     });
-  }, { rootMargin: "0px 0px -6% 0px", threshold: 0.08 });
+  }, { rootMargin: "0px 0px 32px 0px" });
   for (const element of document.querySelectorAll(".works > h2, .paper, .contribution, .experience > h2, .placement")) {
-    if (element.getBoundingClientRect().top < innerHeight * 0.94) continue;
-    element.classList.add("reveal");
+    if (element.getBoundingClientRect().top < innerHeight) continue;
     revealer.observe(element);
   }
 }
@@ -334,7 +281,7 @@ if (dialog && typeof dialog.showModal === "function") {
     if (link.dataset.srcset) { ahead.sizes = figureSizes; ahead.srcset = link.dataset.srcset; }
     ahead.src = link.href;
   }
-  const frugal = Boolean(navigator.connection?.saveData);
+  const frugal = navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType);
   let intent = 0;
   document.querySelectorAll(".figure-link").forEach(link => {
     const soon = () => { clearTimeout(intent); if (!frugal) intent = setTimeout(() => fetchAhead(link), 200); };

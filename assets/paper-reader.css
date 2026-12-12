@@ -1,11 +1,11 @@
 /* Reading pages. The contents hang lightly in the left margin; the paper owns the page, in Newsreader. */
-.reader { --reading-width: 48rem; line-height: 1.58; }
+.reader { line-height: 1.58; }
 /* A paper reads at its own, narrower measure. The bar above keeps the site's, so it stays still between pages. */
 .reader-single main { --measure: clamp(56rem, 74vw, 62.5rem); --span: min(var(--measure), calc(100% - 2 * var(--edge))); }
-.paper-lead { padding-block: clamp(2.6rem, 5.4vw, 4.6rem) clamp(1.7rem, 3.2vw, 2.5rem); }
-.paper-lead h1 { max-width: 21em; margin: .7rem 0 clamp(1.3rem, 2.4vw, 1.9rem); color: var(--ink); font: 400 clamp(2.15rem, 4.3vw, 3.75rem)/1.06 var(--serif-display-face); letter-spacing: -.021em; text-wrap: balance; }
-.paper-lead h1 span { white-space: nowrap; }
-.paper-byline { display: flex; flex-wrap: wrap; gap: .2rem 1rem; color: var(--ink); font-size: 1rem; line-height: 1.5; }
+.paper-lead { padding-block: clamp(2.35rem, 5vw, 4.25rem) clamp(1.45rem, 2.8vw, 2.2rem); }
+.paper-lead h1 { max-width: 21em; margin: .85rem 0 clamp(1.25rem, 2.2vw, 1.7rem); color: var(--ink); font: 400 clamp(2.15rem, 4vw, 3.55rem)/1.09 var(--serif-display-face); letter-spacing: -.024em; text-wrap: balance; overflow-wrap: anywhere; }
+.paper-lead h1 span { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.paper-byline { display: flex; flex-wrap: wrap; gap: .3rem 1.05rem; color: var(--body); font-size: .97rem; line-height: 1.5; }
 .paper-byline strong { font-weight: 600; }
 .paper-byline sup, .paper-affiliations sup { font-size: .68em; line-height: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .paper-byline sup { margin-left: .1rem; }
@@ -13,25 +13,26 @@
 .author-note { margin-top: .2rem; font-size: .8125rem; color: var(--quiet); }
 /* Resources, citing and zooming all read as plain links. */
 .reader-resources, .cite-tools, .zoom-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; }
-.reader-resources { margin-top: .75rem; }
+.reader-resources { margin-top: .6rem; }
 .reader-resources a, .cite-tools > *, .zoom-tools > * { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--body); font-size: .875rem; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 28%, transparent); text-underline-offset: .32em; }
 :is(.reader-resources a, .cite-tools > *, .zoom-tools > *):is(:hover, :focus-visible) { color: var(--blue); text-decoration-color: currentColor; }
 .reader button:not(#theme-toggle) { font-family: inherit; cursor: pointer; }
 .reader button[hidden] { display: none; }
 .cite-tools button, .zoom-tools button { background: none; border: 0; padding: 0; }
 
-.reader-layout { display: grid; grid-template-columns: clamp(10rem, 14.5vw, 11.75rem) minmax(0, 1fr); grid-template-areas: "contents article"; column-gap: clamp(2rem, 3.4vw, 3rem); align-items: start; border-top: 1px solid var(--ink); padding-top: clamp(1.5rem, 2.8vw, 2.2rem); }
+.reader-layout { display: grid; grid-template-columns: clamp(10rem, 14.5vw, 11.75rem) minmax(0, 1fr); grid-template-areas: "contents article"; column-gap: clamp(2rem, 3.4vw, 3rem); align-items: start; border-top: 1px solid var(--rule); padding-top: clamp(1.5rem, 2.8vw, 2.2rem); }
 .reader-aside { grid-area: contents; position: sticky; top: 1.25rem; min-width: 0; }
-#paper-contents summary { display: list-item; list-style-position: inside; padding: 0 0 .55rem; color: var(--quiet); font-size: .8125rem; font-weight: 500; cursor: pointer; }
+#paper-contents summary { display: list-item; list-style-position: inside; padding: 0 0 .65rem; color: var(--ink); font-size: .875rem; font-weight: 550; cursor: pointer; }
 #paper-contents summary::marker { font-size: .7em; color: var(--faint); }
 /* A hairline runs down the list; the section being read is marked on it in blue. */
 #paper-contents ol { list-style: none; max-height: calc(100dvh - 5.8rem); overflow: auto; scrollbar-width: thin; margin: 0; padding: 0 .25rem .6rem 0; box-shadow: inset 1px 0 0 var(--rule); }
 #paper-contents ul { list-style: none; margin: 0; padding: 0; }
-#paper-contents li a, #paper-contents .contents-appendices summary { display: block; padding: .24rem 0 .24rem .8rem; border-left: 1.5px solid transparent; color: var(--quiet); font-size: .8125rem; font-weight: 400; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+#paper-contents li a, #paper-contents .contents-appendices summary { display: block; padding: .32rem 0 .32rem .8rem; border-left: 2px solid transparent; color: var(--quiet); font-size: .835rem; font-weight: 400; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
+#paper-contents li :focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 #paper-contents .contents-appendices summary { display: list-item; list-style-position: inside; }
 #paper-contents .contents-appendices li a { padding-left: 1.65rem; }
 #paper-contents li a:is(:hover, :focus-visible) { color: var(--ink); text-decoration: none; }
-#paper-contents li a[aria-current="location"] { border-left-color: var(--blue); color: var(--ink); }
+#paper-contents li a[aria-current="location"] { border-left-color: var(--blue); color: var(--blue); font-weight: 540; }
 #paper-contents .contents-appendices:has(a[aria-current="location"]) > summary { color: var(--ink); }
 .contents-location { display: none; }
 .reader-article { grid-area: article; min-width: 0; }
@@ -42,14 +43,17 @@
 .overview-figure figcaption { display: flex; gap: .5rem 1rem; justify-content: space-between; flex-wrap: wrap; margin-top: .55rem; color: var(--quiet); font-size: .8125rem; }
 .overview-figure figcaption a { color: var(--body); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 28%, transparent); text-underline-offset: .3em; }
 .overview-figure figcaption a:hover { color: var(--blue); text-decoration-color: currentColor; }
-.paper-body { min-width: 0; color: var(--body); font: 400 1.1875rem/1.6 var(--serif-face); overflow-wrap: break-word; }
+.paper-body { min-width: 0; color: var(--body); font: 400 1.1875rem/1.63 var(--serif-face); overflow-wrap: break-word; }
+.paper-body a:not([data-figure-zoom], .paragraph-link) { text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); }
+.paper-body a:not([data-figure-zoom], .paragraph-link):is(:hover, :focus-visible) { text-decoration-color: currentColor; }
+.overview-figure > a:is(:hover, :focus-visible) { box-shadow: 0 0 0 1px var(--rule-strong); }
 .paper-body [id], #cite { scroll-margin-top: 1.15rem; }
 .paper-body .ltx_para[id], .paper-body p[id] { position: relative; }
 .paper-body a.paragraph-link { display: grid; place-items: center; position: absolute; left: -1.5rem; top: 0; width: 1.35rem; height: 1.9rem; opacity: 0; font: 500 .9rem/1 var(--text-face); color: var(--blue); text-decoration: none; }
 .paper-body :is(.ltx_para,p):is(:hover,:focus-within) > .paragraph-link, .paper-body a.paragraph-link:is(:focus-visible,[data-copied]) { opacity: 1; }
 .paper-body a.paragraph-link[data-copied]::before { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; background: var(--page); }
 .reader-status { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.paper-citation { margin: clamp(2.6rem, 5vw, 3.6rem) 0 2.2rem; border-top: 1px solid var(--ink); padding-top: 1rem; }
+.paper-citation { margin: clamp(2.6rem, 5vw, 3.6rem) 0 2.2rem; border-top: 1px solid var(--rule); padding-top: 1.6rem; }
 .paper-citation h2 { font: 400 clamp(1.7rem, 2.6vw, 2.1rem)/1.1 var(--serif-face); letter-spacing: -.016em; }
 .cite-tools { margin-top: .3rem; }
 #copy-bibtex[data-copied] { color: var(--ink); }
@@ -73,22 +77,22 @@
 
 /* The list of papers repeats the front page's entries, with a sentence on each in place of its authors. */
 .papers-index { padding-top: clamp(2.6rem, 6.2vw, 5.2rem); }
-.papers-index .page-title { margin-bottom: clamp(1.9rem, 4.2vw, 3.2rem); }
+.papers-index .page-title { margin-bottom: clamp(1.25rem, 2.8vw, 2rem); }
 .index-paper { grid-template-areas: "visual ." "visual venue" "visual title" "visual summary" "visual links" "visual ."; }
-.index-paper:first-of-type { border-top: 1px solid var(--ink); }
 .index-paper .figure-link { cursor: pointer; }
-.summary { grid-area: summary; max-width: 39em; margin-top: .6rem; color: var(--quiet); font-size: .9375rem; line-height: 1.5; text-wrap: pretty; }
+.summary { grid-area: summary; max-width: 42em; margin-top: .6rem; color: var(--body); font-size: .96rem; line-height: 1.58; text-wrap: pretty; }
 
 @media (max-width: 54rem) {
   .reader-layout { display: flex; flex-direction: column; gap: 1.3rem; border-top: 0; padding-top: 0; }
   .reader-aside, .reader-article { width: 100%; max-width: none; }
   .reader-aside { position: static; }
   .reader-aside:has(.interactive-contents) { position: sticky; top: 0; z-index: 3; }
-  #paper-contents { border-block: 1px solid var(--ink); }
+  #paper-contents { border-block: 1px solid var(--rule); }
   #paper-contents summary { padding: .85rem 0; }
   #paper-contents ol { max-height: 47dvh; box-shadow: none; }
   #paper-contents.interactive-contents { position: relative; background: var(--page); }
   .interactive-contents > summary { position: relative; min-height: 2.75rem; }
+  .interactive-contents > summary:focus-visible { outline-offset: -2px; }
   .interactive-contents:not([open]) .contents-location {
     position: absolute; inset-inline: 6rem .2rem; top: 50%; transform: translateY(-50%);
     display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: end;
@@ -115,7 +119,8 @@
 }
 @media (max-width: 32rem) {
   .paper-lead { padding-block: 1.9rem 1.1rem; }
-  .paper-lead h1 { font-size: clamp(1.95rem, 8.4vw, 2.6rem); }
+  .paper-lead h1 { font-size: clamp(1.88rem, 8.4vw, 2.6rem); }
+  .paper-byline { gap: .24rem .88rem; font-size: .93rem; }
   .paper-body { font-size: 1.125rem; }
   #reader-figure { width: calc(100vw - 1rem); padding: .4rem .6rem .7rem; }
   .zoom-tools { gap: 0 1rem; inset-block-start: -.4rem; }
@@ -125,6 +130,7 @@
   .reader-resources { gap: 0 1rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .paper-body a { transition: text-decoration-color .18s var(--ease), opacity .18s var(--ease); }
   :is(.reader-resources a, .cite-tools > *, .zoom-tools > *, #paper-contents li a, .overview-figure figcaption a, .reader-footer a) { transition: color .2s var(--ease), text-decoration-color .2s var(--ease), border-color .2s var(--ease); }
   :is(.overview-figure > a, .paper-body figure > a[data-figure-zoom]) { transition: box-shadow .25s var(--ease); }
   /* On a phone the contents drop into place from under the bar that holds them. */

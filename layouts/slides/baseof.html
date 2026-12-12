@@ -6,25 +6,82 @@
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
-  {{ partial "appearance.html" dict }}
+  {{ partial "appearance.html" (dict "private" .IsPage "directory" .IsSection) }}
   <title>{{ default .Title .Params.project }} · {{ site.Title }}</title>
+  {{- if .IsPage }}
+  <script>
+    /* A share link carries its code after #p=. Where this browser can open the page, the code leaves the address at once,
+       ahead of every file, so it is not on screen while the page opens, and the browser's history lists the visit by the
+       title above rather than by the link. Until the page is opened the code waits, out of sight, with the entry of the
+       tab's history it arrived in, so a reload or a return to that entry still has it. Beside it the tab holds a mark for
+       the page, which carries no code. Opening the page, a code that proves wrong, another written in its place and Lock
+       all drop the mark, and the code goes from every entry of the tab at once (slides/page.html, slides-gate.js). */
+    (() => {
+      if (!window.isSecureContext || !window.crypto?.subtle) return;
+      const key = "slides:link:" + location.pathname;
+      const mark = () => { try { return sessionStorage.getItem(key); } catch { return null; } };
+      const entry = () => (history.state && typeof history.state === "object" ? history.state : {});
+      /* Sets this entry's share link, or clears it, leaving whatever else the entry holds. */
+      const write = (link, url = location.href) => {
+        const { slidesLink, slidesMark, ...rest } = entry();
+        const state = link ? { ...rest, ...link } : rest;
+        history.replaceState(Object.keys(state).length ? state : null, "", url);
+      };
+      const take = () => {
+        const hash = location.hash.slice(1);
+        const code = new URLSearchParams(hash).get("p");
+        if (code === null) return null;
+        window.slidesLink = code;
+        const rest = hash.split("&").filter(part => part && !new URLSearchParams(part).has("p")).join("&");
+        let current = mark();
+        if (current === null) {
+          current = Array.from(crypto.getRandomValues(new Uint32Array(2)), part => part.toString(36)).join("");
+          try { sessionStorage.setItem(key, current); } catch { current = null; }
+        }
+        /* Without the mark the code could not be let go everywhere, so it is kept for this visit only. */
+        write(current && { slidesLink: code, slidesMark: current }, location.pathname + location.search + (rest ? "#" + rest : ""));
+        return code;
+      };
+      /* The code this entry keeps, while the tab still holds the mark it came with. A code let go leaves the entry. */
+      const kept = () => {
+        const { slidesLink, slidesMark } = entry();
+        if (typeof slidesLink !== "string") return null;
+        if (typeof slidesMark === "string" && slidesMark === mark()) return slidesLink;
+        write(null);
+        return null;
+      };
+      const forget = () => {
+        try { sessionStorage.removeItem(key); } catch { /* Nothing was kept. */ }
+        if ("slidesLink" in entry() || "slidesMark" in entry()) write(null);
+      };
+      window.slidesLinks = { take, kept, forget, mark };
+      if (take() === null) {
+        const code = kept();
+        if (code !== null) window.slidesLink = code;
+      }
+      /* A link opened later in the same tab leaves the address the same way, even before slides-gate.js has arrived. */
+      addEventListener("hashchange", take);
+    })();
+  </script>
+  {{- end }}
   <link rel="icon" href="{{ "assets/icon.png" | relURL }}" type="image/png">
-  {{ partial "fonts.html" . }}
-  {{ with resources.Get "style.css" | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
-  {{ with resources.Get "assets/meeting-directory.css" | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
-  {{ with resources.Get "assets/paper-reader.js" | fingerprint }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
+  {{ partialCached "fonts.html" . }}
+  {{ with resources.Get "assets/meeting-directory.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">{{ end }}
   {{ if .IsPage }}
-    {{ with resources.Get "assets/slides-gate.css" | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
+    {{ with resources.Get "assets/slides-gate.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">{{ end }}
     {{ if not .Params.private_page }}
       {{ $template := readFile "tools/slides-template.html" }}
       {{ $fonts := findRE `(?s)<style id="report-fonts">.*?</style>` $template }}
       {{ $license := findRE `(?s)<!-- Bundled typefaces and licenses.*?-->` $template }}
       {{ if or (ne (len $fonts) 1) (ne (len $license) 1) }}{{ errorf "The slide template must contain the report fonts and their licenses." }}{{ end }}
-      {{ (index $fonts 0) | safeHTML }}
+      {{- /* The deck's own faces dress only the tools under the open deck. They come as a file of their own, loaded
+             alongside rather than ahead of the lock, and kept by the browser for every deck. */}}
+      {{ $faces := replaceRE `(?s)^<style id="report-fonts">(.*)</style>$` "$1" (index $fonts 0) }}
+      {{ with resources.FromString "assets/report-fonts.css" $faces | minify | fingerprint }}<link id="report-fonts" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">{{ end }}
       {{ $credit := strings.TrimSuffix "-->" (strings.TrimPrefix "<!-- " (index $license 0)) }}
       {{ with resources.FromString "assets/report-font-licenses.txt" $credit }}<link rel="license" href="{{ .RelPermalink }}">{{ end }}
     {{ end }}
-    {{ with resources.Get "assets/slides-gate.js" | fingerprint }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
+    {{ with resources.Get "assets/slides-gate.js" | minify | fingerprint }}<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" defer fetchpriority="high"></script>{{ end }}
     <script>
       /* Arriving from the directory, the name is carried in from its entry and the rest of the sheet settles after it. */
       addEventListener("pagereveal", event => {
@@ -34,20 +91,6 @@
         if (!event.viewTransition) return;
         void root.offsetWidth;
         root.dataset.arrived = "";
-      });
-    </script>
-  {{ else }}
-    <script>
-      /* Reached from a page that was still locked, its name comes back to its entry, and the list waits for it already set.
-         Reached any other way, nothing is carried in. */
-      addEventListener("pagereveal", event => {
-        const root = document.documentElement;
-        let expected = false;
-        try { expected = Date.now() - Number(sessionStorage.getItem("entry")) < 4000; sessionStorage.removeItem("entry"); } catch { /* Nothing is expected. */ }
-        if (!event.viewTransition) return;
-        if (expected) { root.dataset.returned = ""; return; }
-        root.dataset.arriving = "";
-        event.viewTransition.finished.finally(() => delete root.dataset.arriving);
       });
     </script>
   {{ end }}

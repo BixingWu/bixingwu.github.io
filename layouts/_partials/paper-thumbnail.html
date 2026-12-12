@@ -1,0 +1,19 @@
+{{- /* Both lists use the same responsive images. The homepage zoom can also request the original. */ -}}
+{{- $preview := .figure -}}
+{{- $sources := slice -}}
+{{- $width := .figure_width -}}
+{{- $height := .figure_height -}}
+{{- with .image -}}
+  {{- $original := . -}}
+  {{- $width = .Width -}}
+  {{- $height = .Height -}}
+  {{- range slice 400 800 1200 -}}
+    {{- if lt . $width -}}
+      {{- $scaled := $original.Resize (printf "%dx webp q88" .) -}}
+      {{- if not $sources }}{{ $preview = $scaled.RelPermalink }}{{ end -}}
+      {{- $sources = $sources | append (printf "%s %dw" $scaled.RelPermalink $scaled.Width) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $sizes := "(max-width: 36rem) 92vw, (max-width: 54rem) clamp(13rem, 35vw, 17rem), min(26vw, 21.5rem)" -}}
+{{- return (dict "src" $preview "srcset" (delimit $sources ", ") "sizes" $sizes "width" $width "height" $height) -}}

@@ -2,4 +2,4 @@
        moment's hover, or the press itself on a phone. It is painted by the time they arrive, and the figure
        carried across has somewhere to land. Only the front page and the papers are named; nothing else is
        fetched ahead, and never a file. */ -}}
-<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":["/","/paper/","/paper/*/"]},{"not":{"selector_matches":"[download]"}}]},"eagerness":"moderate"}]}</script>
+{{- return (resources.FromString "speculation.json" `{"prerender":[{"where":{"and":[{"href_matches":["/","/paper/","/paper/*/"]},{"not":{"selector_matches":"[download]"}}]},"eagerness":"moderate"}]}` | fingerprint) -}}

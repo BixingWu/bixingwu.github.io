@@ -25,7 +25,9 @@
   const fullscreenButton = document.getElementById("enter-fullscreen");
   const lockButton = document.getElementById("lock-slides");
   const lockDialog = document.getElementById("lock-dialog");
-  // idle: the form waits. busy: the form's code is being tried. opening: a saved code or a link is being tried.
+  // idle: the form waits, with a share link's code filled in when the page came from one. busy: a code the reader gave
+  // is being tried. opening: a code saved on this device is being tried, after the link's own when there is one.
+  // open: the deck is shown.
   function setState(state) { gate.dataset.state = state; }
   if (!/^[0-9a-f]{32}$/.test(id) || !window.isSecureContext || !window.crypto?.subtle) {
     setState("idle");
@@ -37,12 +39,12 @@
 
   const mediaPolicy = privatePage ? "media-src data: blob:;" : "media-src data:;";
   const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; " + mediaPolicy + " connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'";
-  const prefix = `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${policy}">`;
+  const styles = document.getElementById("viewer-styles")?.innerHTML || "";
+  const prefix = `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${policy}">${styles}`;
   const encoder = new TextEncoder();
   const context = encoder.encode("bixingwu.com/slides/v1/" + id);
   const storageKey = "slides:access:" + id;
   const previewKey = "slides:preview-open:" + id;
-  const rememberKey = "slides:remember";
   const lockedKey = "slides:locked:" + id;
   let pending;
   let accessCode = "";
@@ -50,7 +52,13 @@
   let notePages = [];
   let feedbackTimer;
   let revealTimer;
-  let payloadCache = null;
+  // After a download that could not be completed, the codes it was for are kept, so trying again needs nothing retyped.
+  let unopened = [];
+  // The code a share link filled in, until the reader opens it or writes another, and the mark the tab kept it under.
+  let linkValue = null;
+  let linkMark = null;
+  // Where a share link's code waits until the page is opened (slides/baseof.html).
+  const links = window.slidesLinks;
   const footer = document.getElementById("slide-footer");
   const nav = footer?.querySelector(".deck-tools");
   const navigation = nav && createSlideNavigation(nav, {
@@ -76,7 +84,7 @@
   }
   function remember(code) {
     try {
-      if (code && rememberChoice?.checked !== false) localStorage.setItem(storageKey, code);
+      if (code && rememberChoice?.checked) localStorage.setItem(storageKey, code);
       else localStorage.removeItem(storageKey);
     } catch { /* The shared link still works without device storage. */ }
   }
@@ -186,6 +194,8 @@
     }
     try { localStorage.removeItem(storageKey); } catch { /* Nothing was stored. */ }
     try { sessionStorage.setItem(lockedKey, "1"); } catch { /* The form still appears, without the note. */ }
+    // A share link's code still waiting elsewhere in this tab goes too.
+    forgetLink();
     location.replace(location.pathname + location.search);
   });
 
@@ -195,6 +205,31 @@
   function clearSharedCode() {
     const rest = hashParts().filter(part => !new URLSearchParams(part).has("p")).join("&");
     history.replaceState(history.state, "", location.pathname + location.search + (rest ? "#" + rest : ""));
+  }
+  // A share link's code leaves the address as the page starts (slides/baseof.html), and so does one in any address that
+  // arrives later, even before its event has come. It is never on screen while the deck opens, nor in the address the
+  // deck is shown at.
+  function stripLink() {
+    if (links) {
+      links.take();
+      return;
+    }
+    const later = new URLSearchParams(location.hash.slice(1)).get("p");
+    if (later === null) return;
+    window.slidesLink = later;
+    clearSharedCode();
+  }
+  function takeLinkCode() {
+    stripLink();
+    const code = typeof window.slidesLink === "string" ? window.slidesLink : null;
+    delete window.slidesLink;
+    return code;
+  }
+  // Until the page is opened, a share link's code waits with the entry of the tab's history it arrived in. It goes from
+  // every entry of the tab once the deck opens, once the code proves wrong, once the reader writes another, and on Lock.
+  function forgetLink() {
+    linkValue = null;
+    links?.forget();
   }
   function slideNumber() {
     const part = hashParts().find(value => /^[1-9]\d*$/.test(value));
@@ -252,11 +287,8 @@
     const message = event.data;
     if (!accessCode || !viewerReady || event.source !== viewer.contentWindow || event.origin !== "null") return;
     if (privatePage) {
+      // A private page keeps its own title. The deck's title would be written into the browser's history and tabs.
       if (message?.type === "bixing-project:share") copyShareLink();
-      if (message?.type === "bixing-project:title" && typeof message.title === "string") {
-        const title = message.title.trim();
-        if (title) document.title = title.slice(0, 140);
-      }
       return;
     }
     if (message?.type === "bixing-toolbar:fullscreen") {
@@ -286,51 +318,103 @@
     selectNotesPage(message.number);
   });
 
-  async function decrypt(payload, code) {
-    const material = await crypto.subtle.importKey("raw", encoder.encode(code), "PBKDF2", false, ["deriveKey"]);
-    const key = await crypto.subtle.deriveKey({
-      name: "PBKDF2", salt: context, iterations: 600000, hash: "SHA-256"
-    }, material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  // A key is derived from each code once per visit. Deriving takes a moment by design, so it starts as soon as a code
+  // is known and goes on while the deck arrives.
+  const keys = new Map();
+  function keyFor(code) {
+    if (!keys.has(code)) {
+      const key = crypto.subtle.importKey("raw", encoder.encode(code), "PBKDF2", false, ["deriveKey"])
+        .then(material => crypto.subtle.deriveKey({
+          name: "PBKDF2", salt: context, iterations: 600000, hash: "SHA-256"
+        }, material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]));
+      key.catch(() => keys.delete(code));
+      keys.set(code, key);
+    }
+    return keys.get(code);
+  }
+  function decrypt(payload, key) {
     return crypto.subtle.decrypt({
       name: "AES-GCM", iv: payload.subarray(4, 16), additionalData: context, tagLength: 128
     }, key, payload.subarray(16));
   }
-  // The ciphertext is fetched once per visit. A second code is tried against the same bytes.
-  async function loadPayload(signal, onProgress) {
-    if (payloadCache) return payloadCache;
-    const response = await fetch(gate.dataset.payload || "./deck.bin", {
-      mode: "same-origin", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal
-    });
+  // The ciphertext is the same whatever the code, so it is fetched once per visit, and every code is tried against
+  // the same bytes. A known visit may already have started the request (slides/page.html). A
+  // download that drops or stalls is asked for again before anything is reported, and one that still cannot be
+  // completed is asked for afresh by the next try.
+  const payloadRequest = { mode: "same-origin", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" };
+  let download = null;
+  let arrived = 0;
+  let onArrival = null;
+  function loadPayload() {
+    if (download) return download;
+    const fonts = document.getElementById("report-fonts");
+    if (fonts && !fonts.rel) fonts.rel = "stylesheet";
+    let early = window.slidesDeck;
+    delete window.slidesDeck;
+    download = (async () => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await readPayload(early || fetch(gate.dataset.payload || "./deck.bin", payloadRequest));
+        } catch (error) {
+          if (!error.retry || attempt === 3) throw error;
+          early = null;
+          await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+        }
+      }
+    })();
+    download.catch(() => { download = null; });
+    return download;
+  }
+  // Reads the deck as it arrives and reports how much is in. No bytes for a while means the connection has stalled.
+  async function readPayload(asked) {
+    const interrupted = () => Object.assign(new Error("Interrupted presentation"), { retry: true });
+    arrived = 0;
+    onArrival?.(0);
+    let response;
+    try { response = await asked; } catch { throw interrupted(); }
     if (!response.ok) throw new Error("Unavailable presentation");
     const expected = Number(response.headers.get("content-length"));
-    let payload;
+    let bytes;
     if (response.body && expected > 0) {
       const reader = response.body.getReader();
       const chunks = [];
       let received = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        received += value.length;
-        onProgress(received / expected);
+      let stalled = false;
+      let watch;
+      try {
+        for (;;) {
+          clearTimeout(watch);
+          watch = setTimeout(() => {
+            stalled = true;
+            reader.cancel().catch(() => {});
+          }, 15000);
+          const { done, value } = await reader.read();
+          if (stalled) throw interrupted();
+          if (done) break;
+          chunks.push(value);
+          received += value.length;
+          arrived = Math.min(1, received / expected);
+          onArrival?.(arrived);
+        }
+      } catch (error) {
+        throw error.retry ? error : interrupted();
+      } finally {
+        clearTimeout(watch);
       }
-      payload = new Uint8Array(received);
+      bytes = new Uint8Array(received);
       let offset = 0;
       for (const chunk of chunks) {
-        payload.set(chunk, offset);
+        bytes.set(chunk, offset);
         offset += chunk.length;
       }
     } else {
-      payload = new Uint8Array(await response.arrayBuffer());
+      try { bytes = new Uint8Array(await response.arrayBuffer()); } catch { throw interrupted(); }
     }
-    if (payload.length < 32 || String.fromCharCode(...payload.subarray(0, 4)) !== "BWS1") throw new Error("Invalid presentation");
-    payloadCache = payload;
-    return payload;
+    if (bytes.length < 32 || String.fromCharCode(...bytes.subarray(0, 4)) !== "BWS1") throw new Error("Invalid presentation");
+    return bytes;
   }
 
   function resetEntry() {
-    pending?.abort();
     pending = null;
     button.disabled = false;
     input.removeAttribute("aria-invalid");
@@ -339,36 +423,46 @@
     hideProgress();
     if (!heading.hidden) setState("idle");
   }
-  async function unlock(value, fromField = false, startSlide = "") {
-    resetEntry();
+  // how: "field" for a code or link the reader entered, "link" for a share link's code the reader chose to open, and
+  // "auto" for a code saved on this device, after a share link's own code when the page came from one.
+  async function unlock(value, how = "auto", startSlide = "") {
+    // Once a code has opened the deck, nothing else is tried: Lock starts the page again.
+    if (accessCode) return;
+    const fromField = how === "field";
     const saved = savedCode();
     const given = canonicalCode(value);
-    const codes = [...new Set([given, saved].filter(Boolean))];
+    // Codes kept from a download that failed are tried again when the reader asks, not by themselves.
+    const codes = [...new Set([given, saved, ...(given || how === "auto" ? [] : unopened)].filter(Boolean))];
+    // With nothing to try and nothing given, whatever the page shows stays as it is.
+    if (!codes.length && value === null) return;
+    resetEntry();
     if (!codes.length) {
-      if (value !== null) showCodeError("Enter a 12-character code or paste this " + item + "’s share link.", fromField);
+      showCodeError("Enter a 12-character code or paste this " + item + "’s share link.", fromField);
       return;
     }
-    const request = new AbortController();
+    unopened = [];
+    const request = { codes };
     pending = request;
     button.disabled = true;
     form.setAttribute("aria-busy", "true");
     if (!heading.hidden) {
-      setState(fromField ? "busy" : "opening");
+      setState(how === "auto" ? "opening" : "busy");
       status.textContent = "Opening " + item + "…";
     }
-    showProgress(0);
+    const derived = codes.map(keyFor);
+    onArrival = fraction => { if (pending === request) showProgress(fraction); };
+    showProgress(arrived);
     let wrongCode = false;
+    let opened = false;
     try {
-      const payload = await loadPayload(request.signal, fraction => {
-        if (pending === request) showProgress(fraction);
-      });
+      const payload = await loadPayload();
       if (pending !== request) return;
-      // Deriving the key takes a moment by design. The bar keeps moving meanwhile.
+      // The deck is here; a key may still be on its way. The bar keeps moving meanwhile.
       showProgress(null);
-      for (const code of codes) {
+      for (const [index, code] of codes.entries()) {
         if (pending !== request) return;
         let plain;
-        try { plain = await decrypt(payload, code); } catch { continue; }
+        try { plain = await decrypt(payload, await derived[index]); } catch { continue; }
         if (pending !== request) return;
         const html = new TextDecoder().decode(plain);
         if (!privatePage) notePages = readNotePages(html);
@@ -380,11 +474,16 @@
         footer?.removeAttribute("data-navigation");
         accessCode = code;
         if (!heading.hidden) viewer.classList.add("is-loading");
+        // The deck takes this page's address as its base. A link that has only just arrived leaves the address first,
+        // and is handled with the others once its event comes (openLocation).
+        stripLink();
         viewer.srcdoc = prefix + html.replace(/^\s*<!doctype\s+html(?:\s[^>]*)?>/i, "");
+        opened = true;
         remember(code);
         input.value = "";
+        input.disabled = true;
+        forgetLink();
         setCodeVisible(false);
-        clearSharedCode();
         if (!privatePage && startSlide) history.replaceState(history.state, "", location.pathname + location.search + "#" + startSlide);
         viewer.hidden = false;
         // The load event reveals the deck. Do not wait for it forever.
@@ -399,24 +498,47 @@
       if (request === pending) {
         hideProgress();
         if (!heading.hidden) setState("idle");
-        if (!wrongCode) status.textContent = "The " + documentName + " could not be loaded. Try again.";
-        else if (fromField) showCodeError("This code doesn’t open the " + documentName + ". Check it, or paste the share link.", true);
-        else if (given) showCodeError("This link doesn’t open the " + documentName + ". Ask the presenter for the current one.", false);
-        else showCodeError("The code saved on this device no longer opens the " + documentName + ". Enter the current one.", false);
+        if (!wrongCode) {
+          unopened = codes;
+          status.textContent = "The " + documentName + " could not be loaded. Check the connection and try again.";
+        } else {
+          // A code that proved wrong is not kept for later.
+          forgetLink();
+          if (fromField) showCodeError("This code doesn’t open the " + documentName + ". Check it, or paste the share link.", true);
+          else if (given) {
+            showCodeError("This link doesn’t open the " + documentName + ". Ask the presenter for the current one.", false);
+            // The link's code the reader chose to open leaves the field, which is then ready for the current one. The
+            // field takes the focus from the button, or back from wherever the try left it; if the reader has since moved
+            // on, the focus stays there.
+            if (how === "link") {
+              input.value = "";
+              if (document.activeElement === button || document.activeElement === document.body) input.focus({ preventScroll: true });
+            }
+          } else showCodeError("The code saved on this device no longer opens the " + documentName + ". Enter the current one.", false);
+        }
       }
     } finally {
       if (request === pending) {
         pending = null;
-        button.disabled = false;
         form.removeAttribute("aria-busy");
+        // Once the deck has opened, the form takes nothing more while it loads.
+        if (!opened) {
+          button.disabled = false;
+          // Opening from the button disables it, which takes the focus away. When the try fails, the focus comes back.
+          if (how !== "auto" && document.activeElement === document.body) button.focus({ preventScroll: true });
+        }
       }
     }
   }
 
   function submitEntry() {
     const value = input.value.trim();
+    if (linkValue !== null && value === linkValue.trim()) {
+      unlock(linkValue, "link");
+      return;
+    }
     if (!/^https?:\/\//i.test(value)) {
-      unlock(value, true);
+      unlock(value, "field");
       return;
     }
     let link;
@@ -427,8 +549,49 @@
     }
     const fragment = new URLSearchParams(link.hash.slice(1));
     const anchor = [...fragment.keys()].find(key => /^[1-9]\d*$/.test(key) && Number.isSafeInteger(Number(key)));
-    unlock(fragment.get("p") || "", true, anchor);
+    unlock(fragment.get("p") || "", "field", anchor);
   }
+  // A share link fills in its code and waits for the reader to open it. Its key is derived meanwhile, so opening is quick.
+  // A code cut short is not filled in: the field is left for the reader. A newer link takes over from a try under way,
+  // and the focus that try took from the button comes back.
+  function offerLink(value) {
+    const refocus = Boolean(pending) && document.activeElement === document.body;
+    resetEntry();
+    setCodeVisible(false);
+    const code = canonicalCode(value);
+    if (!code) {
+      input.value = "";
+      forgetLink();
+      showCodeError("Enter a 12-character code or paste this " + item + "’s share link.", false);
+      if (refocus) input.focus({ preventScroll: true });
+      return;
+    }
+    input.value = value;
+    linkValue = input.value;
+    linkMark = links?.mark() ?? null;
+    keyFor(code);
+    status.textContent = "Code filled in from the share link.";
+    if (refocus) button.focus({ preventScroll: true });
+  }
+  // While the field holds a share link's code as it came, what is typed or pasted takes its place, wherever the caret
+  // stands. A click into the field or the eye selects the code to show this.
+  function linkUntouched() {
+    return linkValue !== null && input.value === linkValue;
+  }
+  input.addEventListener("beforeinput", event => {
+    if (linkUntouched() && !event.isComposing && String(event.inputType).startsWith("insert")) input.select();
+  });
+  // The browser places the caret once the click is over, so the selection waits for it.
+  input.addEventListener("click", () => setTimeout(() => {
+    if (linkUntouched() && document.activeElement === input) input.select();
+  }));
+  // The share link's code is opened straight from the button rather than by submitting the form, so the browser does not
+  // take it for a password the reader typed and offer to save it.
+  button.addEventListener("click", event => {
+    if (linkValue === null || input.value !== linkValue) return;
+    event.preventDefault();
+    unlock(linkValue, "link");
+  });
 
   // The code stays masked unless the reader asks to see it.
   function setCodeVisible(visible) {
@@ -445,20 +608,19 @@
     showCode.addEventListener("click", () => {
       setCodeVisible(input.type === "password");
       input.focus({ preventScroll: true });
+      if (linkUntouched()) input.select();
     });
   }
   if (rememberChoice) {
-    try { if (localStorage.getItem(rememberKey) === "false") rememberChoice.checked = false; } catch { /* Keep the default. */ }
+    // Consent is per document. A shared computer should not retain the next visitor's code by default.
+    rememberChoice.checked = Boolean(savedCode());
     rememberChoice.addEventListener("change", () => {
-      try {
-        if (rememberChoice.checked) localStorage.removeItem(rememberKey);
-        else localStorage.setItem(rememberKey, "false");
-      } catch { /* The choice holds for this visit. */ }
       if (!rememberChoice.checked) remember("");
     });
   }
 
   input.addEventListener("input", event => {
+    forgetLink();
     resetEntry();
     if (event.isComposing) return;
     const value = input.value;
@@ -471,7 +633,9 @@
     // Group a code as xxxx-xxxx-xxxx while it is typed at the end of the field.
     if (added && input.selectionStart === value.length && /^[0-9a-z\s\p{Dash_Punctuation}]+$/iu.test(value)) {
       const plain = value.replace(/[\s\p{Dash_Punctuation}]/gu, "");
-      if (plain.length <= 12) {
+      if (plain && plain.length <= 12) {
+        // Overlap typing and download without fetching a deck on an untouched sheet.
+        if (plain.length >= 2 && !navigator.connection?.saveData) loadPayload().catch(() => {});
         const grouped = plain.match(/.{1,4}/g).join("-");
         if (grouped !== value) input.value = grouped;
       }
@@ -485,24 +649,51 @@
   });
   // Pasting a code or a link anywhere on the locked page fills the field and opens.
   document.addEventListener("paste", event => {
-    if (heading.hidden || gate.dataset.state === "opening" || shareDialog.open) return;
+    if (accessCode || heading.hidden || gate.dataset.state === "opening" || shareDialog.open) return;
     if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable]")) return;
     const text = event.clipboardData?.getData("text")?.trim();
     if (!text) return;
     event.preventDefault();
+    forgetLink();
     input.value = text;
     submitEntry();
   });
+  // A share link's code waits for the reader to open it, unless this device already holds a code for this page: then the
+  // page opens by itself, as it does without a link, and tries the link's code first. A scanner that only loads the link
+  // holds no code, so it never opens the page. Once the deck is open, a link only moves it to its slide: its code is the
+  // one already open, or one that cannot open this copy. A code already being tried goes on being tried, and an address
+  // with no link leaves a try under way, or codes kept after a failed download, as they are.
   function openLocation() {
-    const explicit = new URLSearchParams(location.hash.slice(1)).get("p");
-    if (explicit !== null || !accessCode) unlock(explicit);
-    else applySlideHash();
+    const linked = takeLinkCode();
+    if (accessCode) {
+      if (linked !== null) forgetLink();
+      applySlideHash();
+    } else if (linked === null) {
+      if (linkValue === null && !pending && !unopened.length) unlock(null);
+    } else if (!pending?.codes.includes(canonicalCode(linked))) {
+      if (savedCode()) unlock(linked);
+      else offerLink(linked);
+    }
   }
   window.addEventListener("hashchange", openLocation);
+  // Back to an entry of this page, a share link's code the tab has since let go leaves it.
+  window.addEventListener("popstate", () => links?.kept());
+  // A page the browser kept aside and shows again may still offer a code this tab has since opened, locked or replaced
+  // elsewhere. It leaves the field.
+  window.addEventListener("pageshow", event => {
+    if (!event.persisted || linkValue === null || pending || (links?.mark() ?? null) === linkMark) return;
+    links?.kept();
+    input.value = "";
+    linkValue = null;
+    resetEntry();
+    setCodeVisible(false);
+  });
   // Enable the form once a submission will be handled locally.
   input.disabled = false;
   button.disabled = false;
   setState("idle");
+  // Consume an early request without decrypting a new visitor's share link.
+  if (window.slidesDeck) loadPayload().catch(() => { /* The next try asks again. */ });
   openLocation();
   try {
     if (sessionStorage.getItem(lockedKey)) {
