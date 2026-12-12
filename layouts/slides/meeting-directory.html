@@ -1,9 +1,7 @@
 {{ define "main" }}
   <main id="main" class="wrap directory-main" tabindex="-1">
     {{ $projects := where (where .RegularPages "Params.project" "ne" nil) "Params.report_id" "ne" nil }}
-    {{ $lead := .Params.lead | default "Slides from our group meetings. Each project opens with the code or link shared by the presenter." }}
-    {{ if not (or $projects .Params.private_pages) }}{{ $lead = "No group meetings are listed yet." }}{{ end }}
-    {{ partial "index-title.html" (dict "title" .Title "lead" $lead) }}
+    {{ partial "index-title.html" (dict "title" .Title) }}
     {{ if or $projects .Params.private_pages }}
     <ul id="meeting-projects" aria-label="{{ .Title }}">
       {{ range sort $projects "Params.project" }}
@@ -31,7 +29,8 @@
       {{ else }}{{ errorf "%s: private_pages refers to a missing page %q" $.Path .path }}{{ end }}
       {{ end }}
     </ul>
-    <p class="directory-note">Decrypted in your browser. A code you enter stays on your device.</p>
+    {{ else }}
+    <p class="directory-lead">No entries are listed yet.</p>
     {{ end }}
   </main>
 {{ end }}

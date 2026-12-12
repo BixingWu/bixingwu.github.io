@@ -39,8 +39,8 @@
 
   const mediaPolicy = privatePage ? "media-src data: blob:;" : "media-src data:;";
   const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; " + mediaPolicy + " connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'";
-  const styles = document.getElementById("viewer-styles")?.innerHTML || "";
-  const prefix = `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${policy}">${styles}`;
+  const viewerHead = document.getElementById("viewer-head")?.innerHTML || "";
+  const prefix = `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${policy}">${viewerHead}`;
   const encoder = new TextEncoder();
   const context = encoder.encode("bixingwu.com/slides/v1/" + id);
   const storageKey = "slides:access:" + id;
@@ -289,6 +289,9 @@
     if (privatePage) {
       // A private page keeps its own title. The deck's title would be written into the browser's history and tabs.
       if (message?.type === "bixing-project:share") copyShareLink();
+      // Route through the host's own links, never a URL supplied by the sandbox.
+      if (message?.type === "bixing-project:home") document.querySelector(".meeting-bar .home-link")?.click();
+      if (message?.type === "bixing-project:directory") document.querySelector(".meeting-bar .crumbs a:not(.home-link)")?.click();
       return;
     }
     if (message?.type === "bixing-toolbar:fullscreen") {

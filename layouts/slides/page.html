@@ -7,16 +7,13 @@
 {{/* The page carries the name its entry has in the directory. */}}
 {{ $name := default .Title .Params.project }}
 {{ $kind := cond $privatePage "Private page" "Private slides" }}
-{{ range slice "/GroupMeeting" "/Tools" }}
-  {{ with site.GetPage . }}
-    {{ range .Params.private_pages }}
-      {{ $entry := . }}
-      {{ with site.GetPage .path }}{{ if eq .RelPermalink $.RelPermalink }}
-        {{ $name = $entry.name }}
-        {{ with $entry.kind }}{{ $kind = . }}{{ end }}
-      {{ end }}{{ end }}
-    {{ end }}
-  {{ end }}
+{{ $directory := .Store.Get "directory" }}
+{{ range $directory.Params.private_pages }}
+  {{ $entry := . }}
+  {{ with site.GetPage .path }}{{ if eq .RelPermalink $.RelPermalink }}
+    {{ $name = $entry.name }}
+    {{ with $entry.kind }}{{ $kind = . }}{{ end }}
+  {{ end }}{{ end }}
 {{ end }}
 {{ $item := cond $privatePage (lower (strings.TrimPrefix "Private " $kind)) "slides" }}
 <main id="slides-gate" data-id="{{ $id }}" data-payload="{{ $payload.RelPermalink }}"{{ if $privatePage }} data-kind="project" data-item="{{ $item }}"{{ end }}>
@@ -94,8 +91,31 @@
       });
     })();
   </script>
-  {{- /* The viewer is offline. Supply only presentation rules, after its restrictive policy. */}}
-  <template id="viewer-styles"><style>
+  {{- /* The viewer stays offline. Its host handles the two site links. */}}
+  <template id="viewer-head">
+  {{ if $privatePage }}
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const home = document.querySelector(".page-bar .crumbs .home-link");
+      if (!home) return;
+      function connect(link, href, type) {
+        link.href = href;
+        link.addEventListener("click", event => {
+          event.preventDefault();
+          if (event.isTrusted) parent.postMessage({ type }, "*");
+        });
+      }
+      connect(home, {{ site.Home.RelPermalink }}, "bixing-project:home");
+      const label = home.parentElement.querySelector("span:not([aria-hidden], [aria-current])");
+      if (!label) return;
+      const directory = document.createElement("a");
+      directory.textContent = label.textContent;
+      connect(directory, {{ $directory.RelPermalink }}, "bixing-project:directory");
+      label.replaceWith(directory);
+    });
+  </script>
+  {{ end }}
+  <style>
     {{ if $privatePage }}
     body.reader .paper-lead h1 { font-size: clamp(1.85rem, 3.65vw, 3rem); line-height: 1.24; text-wrap: balance; }
     body.reader .paper-body.paper-native { font-size: clamp(1.05rem, 1rem + .18vw, 1.15rem); line-height: 1.84; }
@@ -119,7 +139,8 @@
       #slide-previews [aria-current="page"] .preview-paper { outline: 2px solid Highlight; }
     }
     {{ end }}
-  </style></template>
+  </style>
+  </template>
   <iframe id="slide-viewer" title="{{ if $privatePage }}Private project{{ else }}{{ with .Params.project }}{{ . }} presentation{{ else }}Shared presentation{{ end }}{{ end }}" sandbox="allow-scripts"{{ if $privatePage }} allow="autoplay" allowfullscreen{{ end }} referrerpolicy="no-referrer" hidden></iframe>
 </main>
 {{ if not $privatePage }}

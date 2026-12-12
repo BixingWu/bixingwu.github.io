@@ -130,6 +130,7 @@
       <button id="theme-toggle" type="button" hidden aria-label="Switch appearance" title="Switch appearance"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg></button>
     </div>
   </header>
+  {{ if .IsPage }}{{ .Store.Set "directory" $directory }}{{ end }}
   {{ block "main" . }}{{ end }}
 </body>
 </html>

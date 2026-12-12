@@ -43,10 +43,10 @@
   color: var(--ink);
   background: var(--page);
 }
-:root[data-theme="dark"] { color-scheme: dark; --plate-tone: .917; }
+:root[data-theme="dark"] { color-scheme: dark; --plate-tone: .917; --mark-filter: invert(1) hue-rotate(180deg); }
 :root[data-theme="light"] { color-scheme: light; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --plate-tone: .917; }
+  :root:not([data-theme="light"]) { --plate-tone: .917; --mark-filter: invert(1) hue-rotate(180deg); }
 }
 * { box-sizing: border-box; }
 body { margin: 0; line-height: 1.5; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
@@ -158,7 +158,8 @@ main, main section { scroll-margin-top: calc(var(--bar-height) + env(safe-area-i
 .placement h3, .place-copy > p { grid-column: 2; }
 .school-mark { grid-area: 1 / 3 / span 3; align-self: center; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; }
 .school-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.school-mark.monochrome img { filter: drop-shadow(0 0 .55px light-dark(transparent, #c4d4f0)) drop-shadow(0 0 .45px light-dark(transparent, #91a9d7)); }
+/* Change only the ink, keeping the fine lettering and transparent edges intact. */
+.school-mark.monochrome img { filter: var(--mark-filter, none); }
 .placement h3 { font: 500 clamp(1.32rem, 1.8vw, 1.52rem)/1.24 var(--serif-face); letter-spacing: -.014em; text-wrap: balance; }
 .placement h3 a { color: var(--ink); text-decoration: none; }
 .placement h3 a:hover { color: var(--blue); text-decoration: none; }

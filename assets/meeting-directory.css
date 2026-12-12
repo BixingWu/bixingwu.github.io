@@ -7,7 +7,7 @@
 .directory-lead { max-width: 26em; margin-top: clamp(1rem, 2vw, 1.55rem); color: var(--body); font: 400 clamp(1.2rem, 1.68vw, 1.5rem)/1.44 var(--serif-face); letter-spacing: -.004em; text-wrap: pretty; }
 .directory-note { margin: 1.15rem 0 0 calc(var(--plate-width) + var(--column-gap)); color: var(--quiet); font-size: .8125rem; line-height: 1.5; }
 /* This edge stays in place as a directory entry opens. */
-#meeting-projects { position: relative; list-style: none; margin: clamp(2.3rem, 4.8vw, 3.8rem) 0 0; padding: 0; border-bottom: 1px solid var(--rule); }
+#meeting-projects { position: relative; list-style: none; margin: clamp(1.75rem, 3.5vw, 2.75rem) 0 0; padding: 0; border-bottom: 1px solid var(--rule); }
 #meeting-projects::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--section-rule); transform-origin: left; view-transition-name: sheet-rule; }
 #meeting-projects li + li { border-top: 1px solid var(--rule); }
 .meeting-project { display: grid; grid-template-columns: var(--plate-width) minmax(0, 1fr) auto auto; align-items: baseline; padding-block: clamp(1.35rem, 2.5vw, 2rem); color: var(--ink); text-decoration: none; }
