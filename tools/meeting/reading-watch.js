@@ -1,36 +1,61 @@
 /* Live preview for "reading.py watch". The preview server adds this script to the page it serves.
    A built report.html never contains it. */
 (() => {
+  const scope = "reading-watch:" + location.pathname;
   const remember = {
-    get(key) { try { return sessionStorage.getItem("reading-watch:" + key); } catch { return null; } },
-    set(key, value) { try { sessionStorage.setItem("reading-watch:" + key, value); } catch { /* optional */ } }
+    get(key) { try { return sessionStorage.getItem(scope + key); } catch { return null; } },
+    set(key, value) { try { sessionStorage.setItem(scope + key, value); } catch { /* optional */ } }
   };
   const deckReady = typeof displaySlide === "function" && typeof slides !== "undefined" && slides.length > 0;
   const stage = document.getElementById("slides");
   const token = window.readingWatch?.token || "";
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   let state = null;
-  let version = null;
+  let version = window.readingWatch?.version ?? null;
   let picked = null;
   let draft = null;
   let skipClick = false;
 
   const style = document.createElement("style");
   style.textContent = `
-    #rw-chip, #rw-error, #rw-notes { font: 12px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme: light; }
-    #rw-chip { position: fixed; z-index: 50; top: 0; left: 50%; transform: translateX(-50%); display: flex; gap: .9em;
-      max-width: 92vw; padding: 2px 10px 3px; border-radius: 0 0 6px 6px; background: rgb(30 34 40 / 82%); color: #e9edf2;
-      white-space: nowrap; cursor: default; user-select: none; }
-    #rw-chip a, #rw-chip button { all: unset; cursor: pointer; color: #9cc3ff; }
-    #rw-chip button:hover, #rw-chip a:hover { text-decoration: underline; }
-    #rw-chip .warn { color: #ffb4a8; }
+    #rw-chip, #rw-error { font: 12px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme: light; }
+    #deck-footer:has(#rw-chip) { grid-template-columns: auto minmax(0,1fr) auto auto; }
+    #deck-footer:has(#rw-chip) .deck-pages { grid-column: 4; }
+    #rw-chip { grid-column: 3; grid-row: 1; display: flex; align-items: center; white-space: nowrap;
+      gap: .3rem; font: 500 14px/1.5 system-ui, sans-serif; }
+    #rw-chip button { all: unset; cursor: pointer; color: #224c7e; padding: .5rem .55rem; border-radius: 4px; }
+    #rw-chip button:hover { background: #eef3f8; }
+    #rw-chip kbd { margin-left: .35rem; font: 12px system-ui; color: #637186; }
+    #rw-chip .warn { color: #a03828; }
+    #rw-chip button:focus-visible { outline: 2px solid currentColor; }
+    @media (max-width: 49rem) {
+      #deck-footer:has(#rw-chip) { grid-template-columns: auto minmax(0,1fr) auto; column-gap: .2rem; }
+      #deck-footer:has(#rw-chip) .deck-pages { grid-column: 3; }
+      #deck-footer:has(#rw-chip) #meeting-notes { grid-column: 1/-1; grid-row: 2; }
+      #rw-chip { grid-column: 2; gap: 0; justify-self: center; font-size: 13px; }
+      #rw-chip :is(kbd, .line) { display: none; }
+      #rw-chip button { padding: .6rem .3rem; }
+    }
+    @media (max-width: 29rem) {
+      #rw-chip { grid-column: 1/-1; grid-row: 2; gap: .8rem; }
+      #deck-footer:has(#rw-chip) #meeting-notes { grid-row: 3; }
+    }
+    #rw-editor { width: min(52rem, 94vw); padding: 1.1rem; border: 0; border-radius: 8px; color: #222;
+      background: white; font: 15px/1.4 system-ui, sans-serif; }
+    #rw-editor::backdrop { background: rgb(20 26 35 / 45%); }
+    #rw-editor textarea { display: block; width: 100%; height: 58vh; margin: .8rem 0; padding: .7rem;
+      font: 15px/1.55 ui-monospace, "SF Mono", Menlo, monospace; color: inherit; border: 1px solid #abb4c0; }
+    #rw-editor div { display: flex; gap: .7rem; align-items: center; }
+    #rw-editor span { flex: 1; font-size: 13px; color: #9a1c10; overflow-wrap: anywhere; }
+    #rw-help { margin: .55rem 0; color: #555; font-size: 14px; }
+    #rw-editor.idea { width: min(34rem, 94vw); }
+    #rw-editor.idea textarea { height: min(12rem, 38dvh); font: 16px/1.6 system-ui, sans-serif; }
+    #rw-editor button { padding: .45rem .8rem; border: 0; border-radius: 4px; cursor: pointer; font: inherit; }
+    #rw-editor button:last-child { background: #1c4587; color: white; }
+    #rw-editor button:disabled { opacity: .5; cursor: default; }
     #rw-error { position: fixed; z-index: 60; inset: 0 0 auto 0; padding: 14px 18px; background: #7a1010; color: #fff;
       font-size: 14px; white-space: pre-wrap; box-shadow: 0 2px 12px rgb(0 0 0 / 30%); }
     #rw-error b { color: #ffd6cf; font-weight: 600; }
-    #rw-notes { position: fixed; z-index: 40; left: 0; right: 0; bottom: 3.1rem; max-height: 34vh; overflow: auto; padding: 12px 18px;
-      border-top: 1px solid #c9ced6; background: rgb(250 251 252 / 97%); color: #1c1f23;
-      font: 16px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; white-space: pre-wrap; }
-    #rw-notes:empty::before { content: "这一页还没有讲稿。在 slides.md 这一页末尾写 Note: 再写讲稿。"; color: #7b838d; }
     [data-l].rw-picked { outline: 2px solid #3c78d8; outline-offset: 2px; }
     #rw-toast { position: fixed; z-index: 70; left: 50%; bottom: 4.2rem; transform: translateX(-50%); max-width: 80vw; padding: 8px 14px;
       border-radius: 6px; background: rgb(30 34 40 / 92%); color: #f1f4f8; font: 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -40,8 +65,8 @@
     body.rw-drop::after { content: "Drop the picture to add it to this slide"; position: fixed; z-index: 65; inset: 12px; display: grid;
       place-items: center; border: 3px dashed #3c78d8; border-radius: 10px; background: rgb(255 255 255 / 80%); color: #1c4587;
       font: 600 22px/1.3 system-ui, sans-serif; pointer-events: none; }
-    body.rd-stage #rw-chip, body.rd-stage #rw-notes { display: none; }
-    @media print { #rw-chip, #rw-error, #rw-notes, #rw-toast { display: none !important; } }
+    body.rd-stage #rw-chip { display: none; }
+    @media print { #rw-chip, #rw-error, #rw-toast, #rw-editor { display: none !important; } }
   `;
   document.head.append(style);
   const chip = document.createElement("div");
@@ -49,13 +74,12 @@
   const errorBox = document.createElement("div");
   errorBox.id = "rw-error";
   errorBox.hidden = true;
-  const notes = document.createElement("div");
-  notes.id = "rw-notes";
-  notes.hidden = remember.get("notes") !== "on";
   const toastBox = document.createElement("div");
   toastBox.id = "rw-toast";
   toastBox.hidden = true;
-  document.body.append(chip, errorBox, notes, toastBox);
+  (document.getElementById("deck-footer") || document.body).append(chip);
+  document.body.append(errorBox, toastBox);
+  chip.title = "Hold " + (mac ? "Option" : "Alt") + " and drag to outline a figure or click to locate its source. Paste an image to add it.";
   let toastTimer = 0;
 
   function toast(message, bad = false, keep = false) {
@@ -78,10 +102,80 @@
     }
   }
 
+  const editor = document.createElement("dialog");
+  editor.id = "rw-editor";
+  editor.setAttribute("aria-labelledby", "rw-title");
+  editor.innerHTML = `<strong id="rw-title"></strong>
+    <p id="rw-help" hidden>Describe what you want to change on this slide. Save your ideas, then ask the assistant to apply them from Thoughts.md.</p>
+    <textarea spellcheck="false" autofocus></textarea>
+    <div><span role="alert"></span><button>Cancel</button><button>Save slide</button></div>`;
+  document.body.append(editor);
+  const field = editor.querySelector("textarea");
+  const feedback = editor.querySelector("span");
+  const [cancel, save] = editor.querySelectorAll("button");
+  const editButton = document.createElement("button");
+  editButton.innerHTML = 'Edit slide<kbd aria-hidden="true">E</kbd>';
+  editButton.setAttribute("aria-keyshortcuts", "E");
+  editButton.addEventListener("click", () => openEditor());
+  const ideaButton = document.createElement("button");
+  ideaButton.innerHTML = 'Ideas<kbd aria-hidden="true">I</kbd>';
+  ideaButton.setAttribute("aria-keyshortcuts", "I");
+  ideaButton.addEventListener("click", () => openEditor(true));
+  const canWriteIdea = slide => state?.ideas === true && Boolean(slide?.slot);
+  cancel.onclick = () => editor.close();
+  editor.addEventListener("cancel", event => { if (cancel.disabled) event.preventDefault(); });
+  editor.addEventListener("keydown", event => {
+    event.stopPropagation();
+    if (event.isComposing || event.keyCode === 229) return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      save.click();
+    }
+  });
+
+  async function openEditor(idea = false) {
+    if (!deckReady || editor.open || draft || state?.error) return;
+    if (idea && !canWriteIdea(state?.slides[current - 1])) return;
+    const page = { slide: current, version };
+    const request = data => send(idea ? "__idea" : "__edit", JSON.stringify(data), { "Content-Type": "application/json" });
+    editor.classList.toggle("idea", idea);
+    editor.querySelector("strong").textContent = idea ? "Slide " + current + " · Thoughts.md" : "Edit slide " + current + " · slides.md";
+    editor.querySelector("#rw-help").hidden = !idea;
+    field.setAttribute("aria-label", idea ? "Ideas for this slide" : "Slide Markdown");
+    if (idea) field.setAttribute("aria-describedby", "rw-help");
+    else field.removeAttribute("aria-describedby");
+    field.placeholder = idea ? "Keep the figure and lead with the finding on the right." : "";
+    save.textContent = idea ? "Save ideas" : "Save slide";
+    feedback.textContent = field.value = "";
+    field.readOnly = save.disabled = cancel.disabled = true;
+    editor.showModal();
+    const result = await request(page);
+    cancel.disabled = false;
+    if (result.error) { feedback.textContent = result.error; return; }
+    if (idea) page.revision = result.revision;
+    field.value = result.text;
+    field.readOnly = save.disabled = false;
+    field.setSelectionRange(0, 0);
+    field.focus();
+    save.onclick = async () => {
+      field.readOnly = save.disabled = cancel.disabled = true;
+      const saved = await request({ ...page, text: field.value });
+      field.readOnly = save.disabled = cancel.disabled = false;
+      if (saved.error) {
+        feedback.textContent = saved.error;
+        field.focus();
+        return;
+      }
+      editor.close();
+      toast(idea ? "Ideas saved to Thoughts.md." :
+        "Slide " + page.slide + " saved to slides.md");
+    };
+  }
+
   async function addPicture(file) {
     if (!deckReady || !file) return;
     toast("Saving the picture…");
-    const result = await send("/__paste", file, { "X-Slide": String(current), "Content-Type": "application/octet-stream" });
+    const result = await send("__paste", file, { "X-Slide": String(current), "Content-Type": "application/octet-stream" });
     if (result.error) toast(result.error, true);
     else toast((result.filled ? "Filled " + result.file : "Added " + result.file + " to this slide") + " · " + state.source + ":" + result.line, false, true);
   }
@@ -101,41 +195,33 @@
     const number = deckReady ? current : 0;
     const slide = state.slides[number - 1];
     const line = picked ?? slide?.line;
-    if (line) {
+    if (slide && !state.error) {
+      if (canWriteIdea(slide)) chip.append(ideaButton);
+      chip.append(editButton);
+    }
+    if (line && (picked || state.editor)) {
       const where = document.createElement("button");
       where.type = "button";
+      where.className = "line";
       where.textContent = state.source + ":" + line;
       where.title = state.editor ? "Open this line in the editor" : "Copy this location";
       where.addEventListener("click", () => open(line));
       chip.append(where);
     }
-    if (deckReady && stage) {
-      const tall = Math.round(stage.scrollHeight - stage.clientHeight);
-      const wide = Math.round(stage.scrollWidth - stage.clientWidth);
-      if (tall > 2 || wide > 2) {
-        const warn = document.createElement("span");
-        warn.className = "warn";
-        warn.textContent = "too much for this slide: " + (tall > 2 ? "+" + tall + "px tall" : "+" + wide + "px wide");
-        chip.append(warn);
-      }
+    const warnings = [...(slide?.warnings || [])];
+    if (deckReady && stage && stage.clientWidth > 688 &&
+        (stage.scrollHeight > stage.clientHeight + 2 || stage.scrollWidth > stage.clientWidth + 2)) {
+      warnings.push({ line, message: "This slide exceeds the window. Check the layout before exporting." });
     }
-    const warnings = slide?.warnings || [];
     if (warnings.length) {
       const warn = document.createElement("button");
       warn.type = "button";
       warn.className = "warn";
-      const first = warnings[0].message;
-      warn.textContent = (first.length > 64 ? first.slice(0, 62) + "…" : first) + (warnings.length > 1 ? "  +" + (warnings.length - 1) : "");
+      warn.textContent = warnings.length === 1 ? "1 issue" : warnings.length + " issues";
       warn.title = warnings.map(item => state.source + ":" + item.line + "  " + item.message).join("\n");
-      warn.addEventListener("click", () => open(warnings[0].line));
+      warn.addEventListener("click", () => toast(warn.title, true));
       chip.append(warn);
     }
-    const hint = document.createElement("span");
-    const alt = mac ? "⌥" : "Alt";
-    hint.textContent = "N notes · " + alt + "-click line · " + alt + "-drag outline · " + (mac ? "⌘V" : "Ctrl+V") + " figure";
-    hint.style.opacity = ".6";
-    chip.append(hint);
-    notes.textContent = slide?.notes || "";
     errorBox.hidden = !state.error;
     if (state.error) {
       errorBox.textContent = "";
@@ -146,9 +232,11 @@
   }
 
   async function poll() {
+    if (editor.open) return;
     try {
-      const response = await fetch("/__state", { cache: "no-store" });
+      const response = await fetch("__state", { cache: "no-store" });
       const next = await response.json();
+      if (editor.open || (state && version === next.version)) return;
       const changed = version !== null && next.version !== version;
       version = next.version;
       state = next;
@@ -161,10 +249,17 @@
   }
 
   if (deckReady) {
-    const saved = Number(remember.get("slide"));
+    // A slide's notes stay with its slot when pages move or split.
+    const slot = remember.get("slot");
+    const saved = slides.findIndex(slide => slide.dataset.notePage === slot) + 1 || Number(remember.get("slide"));
     if (saved > 1) displaySlide(Math.min(saved, slides.length));
-    document.addEventListener("bixing-notes:page", event => {
-      remember.set("slide", String(event.detail.slide));
+    function rememberSlide() {
+      remember.set("slide", String(current));
+      remember.set("slot", slides[current - 1]?.dataset.notePage || "");
+    }
+    rememberSlide();
+    document.addEventListener("bixing-notes:page", () => {
+      rememberSlide();
       picked = null;
       document.querySelectorAll(".rw-picked").forEach(element => element.classList.remove("rw-picked"));
       render();
@@ -221,20 +316,21 @@
       });
       if (hit < 0) return;
       skipClick = true;
-      const result = await send("/__outline", JSON.stringify({ line, remove: hit }), { "Content-Type": "application/json" });
+      const result = await send("__outline", JSON.stringify({ line, remove: hit }), { "Content-Type": "application/json" });
       toast(result.error || "Outline removed · " + state.source + ":" + line, Boolean(result.error), !result.error);
       return;
     }
     skipClick = true;
     box.classList.remove("rw-draft");
     const outline = [Math.min(from[0], to[0]), Math.min(from[1], to[1]), width, height].map(value => Math.round(value * 10) / 10);
-    const result = await send("/__outline", JSON.stringify({ line, box: outline }), { "Content-Type": "application/json" });
+    const result = await send("__outline", JSON.stringify({ line, box: outline }), { "Content-Type": "application/json" });
     if (result.error) box.remove();
     toast(result.error || 'Outline saved · box="' + outline.join(" ") + '" · ' + state.source + ":" + line, Boolean(result.error), !result.error);
   }, true);
 
   // A screenshot pasted on the page, or a picture dropped on it, goes into figs/ and onto this slide.
   document.addEventListener("paste", event => {
+    if (editor.open || event.target.closest?.("input, textarea, [contenteditable]")) return;
     const file = Array.from(event.clipboardData?.files || []).find(item => item.type.startsWith("image/"));
     if (!file) return;
     event.preventDefault();
@@ -244,6 +340,7 @@
   document.addEventListener("dragover", event => {
     if (!carriesFiles(event)) return;
     event.preventDefault();
+    if (editor.open) return;
     document.body.classList.add("rw-drop");
   });
   document.addEventListener("dragleave", event => { if (!event.relatedTarget) document.body.classList.remove("rw-drop"); });
@@ -251,6 +348,7 @@
     document.body.classList.remove("rw-drop");
     if (!carriesFiles(event)) return;
     event.preventDefault();
+    if (editor.open) return;
     addPicture(Array.from(event.dataTransfer.files).find(item => item.type.startsWith("image/")));
   });
 
@@ -272,10 +370,13 @@
     open(picked);
   }, true);
   document.addEventListener("keydown", event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.("input, textarea, select")) return;
-    if (event.key !== "n" && event.key !== "N") return;
-    notes.hidden = !notes.hidden;
-    remember.set("notes", notes.hidden ? "off" : "on");
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey ||
+        event.target.isContentEditable || event.target.closest?.("input, textarea, select") || document.querySelector("dialog[open]")) return;
+    if (event.key === "e" || event.key === "E") { event.preventDefault(); openEditor(); return; }
+    if (event.key === "i" || event.key === "I") {
+      if (deckReady && canWriteIdea(state?.slides[current - 1])) { event.preventDefault(); openEditor(true); }
+      return;
+    }
   });
   const waiting = remember.get("toast");
   if (waiting) {

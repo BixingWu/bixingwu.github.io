@@ -14,7 +14,7 @@ python3 "tools/meeting/build_deck.py" new "../meeting-work/Ocula/2026-11-30-abla
 
 工具建立本场的 `brief.md`、`meeting.json`、可编辑英文封面及本场专用的 `layout.css`，遇到同名目录会停止。`--source` 可重复，记录原材料位置。`--focus` 保留作者的本场方向。Agent 从原稿选图表，依读论文、讲方法或汇报结果决定第一页和后续页数，并按顺序把源页加入清单。期次之间各有独立的预览文件和 Notes。发布时再选择私链及项目入口。
 
-读论文的组会另有一套单文件 Markdown 模板：整场只编辑一个 `slides.md`，支持保存实时预览、Alt 单击跳行、可选分步出现与全屏演示。[读论文汇报模板](meeting/reading.md)
+读论文时从 [Thoughts.md、Obsidian 或 Notion 起稿](meeting/reading.md)。你只需写材料、重点和想讨论的问题。要微调一页，在本地预览按 `I` 打开 Ideas 留下要求，按 `E` 打开 Edit slide 直接改稿。助手按[改稿流程](meeting/reading-agent.md)核对、排版和导出。实验和补充材料需要原生结果表、视频或复杂交互时，沿用下方的 HTML 做法。
 
 ## 编排和构建
 

@@ -1,61 +1,110 @@
 # 读论文汇报模板
 
-读论文组会用这套流程：读的时候随手记笔记，助手按笔记排出 `slides.md`，你在浏览器预览里贴图、画框、改措辞，最后一条命令导出离线的 `report.html`。
+平时照常写 Obsidian 或 Notion。组会前，在场次目录的 **`Thoughts.md`** 写下读了什么、什么最重要、想讨论什么。可以只贴一个链接，已有的笔记不用重写。告诉助手「按 Thoughts.md 做一场十分钟组会」，助手会核对论文、挑图、编写英文页面、检查排版并导出。
 
-每一页的样子是固定的：**一张论文原图、一句话说清它做了什么、一行自己的判断**。图占页面的大部分，文字不超过三条，不放结果表。
+| 想做的事 | 从哪里开始 |
+|---|---|
+| 交代重点或改某一页 | 改 `Thoughts.md` 中对应段落，或在本地预览按 `I`。可以写「图和红框不动，只讲第一个结果」。保存后请助手按文件改稿。 |
+| 立即修改原句 | 在预览按 `E`，改完按 ⌘S。当前页直接写入 `slides.md`，预览留在原页。 |
+| 临场记录 | 底栏的 Slide notes 单独保存在这台设备上。 |
+| 演示 | 打开导出的 `report.html`，按 `F` 全屏。离线版不含备稿意见、中文讲稿和编辑工具。 |
 
-## 从笔记到 Slides
+自然语言修改由助手处理。保存 `Thoughts.md` 不会自动覆写幻灯片。直接改过 `slides.md` 后，要重新导出离线版。
 
-| 步骤 | 谁做 | 做什么 |
-|---|---|---|
-| 1. 读论文 | 你 | 每篇一份笔记：一句话、看哪张图、要点、我的判断、数字、随手记。写在场次目录的 `reading/` 里，或写在 Notion 里。标题见 [reading-note.md](reading-note.md)，不必每栏都填。 |
-| 2. 排版 | 助手 | 按 [reading-agent.md](reading-agent.md) 把笔记变成 `slides.md`：定标题、压缩要点、对着论文核数字、跑 `check`。没有截图的图先留空框。 |
-| 3. 微调 | 你 | 开 `watch`，逐页过一遍：在空框那页直接粘贴截图，按住 Alt 拖一下画红框，改不顺的句子。 |
-| 4. 导出 | 你 | `build` 生成带缩略图的单文件 `report.html`。 |
+## 已有笔记时
 
-让助手干活时这样说即可：
+可以直接说「按 Notion 这页的顺序做一次十分钟读论文组会，重点讲我最后的问题」。下次说「我改了第二节，只更新受影响的页，保留现有框和讲稿」即可。
 
-- Claude Code（在 `Next` 目录下）：`/reading-slides 用 reading/ 里的笔记排这场的 Slides`。
-- 其他助手：`先读 tools/meeting/reading-agent.md，然后把 <场次目录>/reading/ 里的笔记排成 slides.md`。
-- 笔记在 Notion 时，把页面或数据库的名字告诉助手。它会先把原文存一份到 `reading/`，再开始排。
+| 在哪里改 | 用途 |
+|---|---|
+| Obsidian 的 Meeting 看板 | 把候选论文移到 `meeting`。没给指定笔记时，按卡片名排序起稿。工具读取卡片当前状态，不改状态，不使用 `## Notes` 个人区。 |
+| Notion 的专题页 | 每篇用一个同级标题，下面保留 arXiv 书签，正文照常写。指定这一页时按书签顺序取文，不受看板筛选限制。助手通过连接器读取正文快照，按需取你选的图片。 |
+| 现有场次的 `Thoughts.md` | 保留纸面判断和限定条件。本轮只处理新增要求，按固定编号定位，重排后仍对应同一页。 |
+
+### 助手操作
+
+从网站仓库运行。输入是本地 Folio 路径和可选的 Notion 正文 Markdown 文件。后者可以是助手从连接器获取的正文，也可以是导出文件。私有笔记、图片和场次都保存在网站仓库外。
+
+```sh
+# 按指定的阅读笔记新建。省略 --notion 时取 Meeting 看板。
+python3 -B "tools/meeting/reading.py" new "../meeting-work/Example/reading" \
+  --title "How does memory affect perception?" --topic "Visual memory" \
+  --folio "../../Folio" --notion "../meeting-work/Example/selection.md"
+
+# 再取一次笔记正文后，定位自建场以来发生变化的来源和当前页码
+python3 -B "tools/meeting/reading.py" changes "../meeting-work/Example/reading" \
+  --folio "../../Folio" --notion "../meeting-work/Example/selection.md"
+```
+
+`new --folio` 生成带原图候选、arXiv 链接和固定 `slot` 的骨架。图来自卡片的 `cover`。脚本只用 arXiv 链接匹配论文，无法匹配或编号冲突时指出问题。助手再读正文、核对原文、选更合适的图和写英文页面。只在笔记里记一次判断即可。
+
+`changes` 比较 `reading/sources.json` 记录的初始卡片、默认图和 Notion 章节指纹，沿着当前 `source:` 的 arXiv 链接找到引用页。它只列差异，不会改稿、更新基准、访问云端或替换你另选的图。拆成多页时保留每一页的出处。插页用这场从未用过的 `slot`，重排时旧页带着自己的编号移动。
+
+Notion 每节优先识别 arXiv 书签，没有书签时取该节全部 arXiv 链接。没有任何链接的独立章节按全场问题处理，修改后提示复核所有选文。
+
+### Paramecium 版式
+
+新建场次采用 `theme: paramecium`。旧场次先在副本上运行 `refresh`，再在文件顶部设置该项即可试用。省略它沿用经典版式。
+
+- 封面用报告类型、题目、姓名日期和可选小图。正文用一行灰色 Economica 小节、一行 Open Sans 粗题，Lato 正文。小节代替右上的阶段条，页脚实线下只留短项目名、论文链接和页码。
+- 先选观众要看的地方。第 59 页的对照图共用一段解释。第 60 页先解释、再看整张方法图，写 `layout: bottom`。第 61 页把问题放在图旁，写 `layout: side`。第 62–64 页连续读同一张表，每页只强调一个发现。
+- 常规读论文一篇一页。关键比较条件留在页面上，补充证据放进 `brief.md`。两个独立发现可以拆页。讨论页可用 `kicker: Discussion`，不必配图。用 `[短语]{.red}`、`[短语]{.blue}` 或图上的框强调局部。没有自己的判断就留白。
+
+## 只改一页
+
+助手先读 [改稿流程](reading-agent.md) 和这场的 `Thoughts.md`。运行 `thoughts` 可按当前页码查看上次核对后的改动。只要求修改第 3 页时，用同一 Python 和图片编码配置执行以下命令。
+
+```sh
+python3 -B "tools/meeting/reading.py" thoughts "../CurrentMeeting"
+python3 -B "tools/meeting/reading.py" build "../CurrentMeeting" --strict --only-slide 3
+python3 -B "tools/meeting/reading.py" thoughts "../CurrentMeeting" --record
+```
+
+`--only-slide` 对比上一次导出的 HTML 与讲稿指纹，越界时保留上版 HTML。可重复指定多个页码。首次交付整稿时省略它。只有在本轮所有要求都已处理、画面也核对过后才执行 `--record`。它只记录各段指纹，不改原文。
+
+标题末尾的 `<!-- slot:3 -->` 跟随内容，不跟随序号。旧场次运行 `thoughts` 可补一份初始文件，未固定编号的页先由助手核对历史笔记号。每次新增页面要用未用过的编号。使用预览的 `I` 时，新页会自动补上对应的小节。
 
 ## 命令
 
 都在 `academic-homepage/` 仓库根目录运行。场次目录放在仓库外的私有位置（如 `../meeting-work/...`）。
 
 ```sh
-# 新建一场：生成 slides.md 骨架和每篇论文一份空笔记（同名目录已存在时会停下）
-python3 tools/meeting/reading.py new "../meeting-work/ExampleTopic/2026-12-01-paper-reading" \
+# 新建场次。如果材料还没定，省略 --paper，从三个问题开始。
+python3 -B "tools/meeting/reading.py" new "../meeting-work/ExampleTopic/2026-12-01-paper-reading" \
   --title "Example paper reading" --topic "Example topic" \
   --paper "Read=TimeProbe" --paper "Model=PaperB" --paper "Eval=PaperC"
 
 # 边改边看：保存 slides.md 或 figs/ 里的图就自动刷新，停在当前页
-python3 tools/meeting/reading.py watch "../meeting-work/ExampleTopic/2026-12-01-paper-reading" --editor cursor
+python3 -B "tools/meeting/reading.py" watch "../meeting-work/ExampleTopic/2026-12-01-paper-reading" --editor cursor
 
 # 检查：哪一页字太多、哪张图还没有、哪张截图太小，都带行号列出来
-python3 tools/meeting/reading.py check "../meeting-work/ExampleTopic/2026-12-01-paper-reading"
+python3 -B "tools/meeting/reading.py" check "../meeting-work/ExampleTopic/2026-12-01-paper-reading"
 
 # 导出最终的离线单文件 report.html（带逐页缩略图）
-python3 tools/meeting/reading.py build "../meeting-work/ExampleTopic/2026-12-01-paper-reading"
+python3 -B "tools/meeting/reading.py" build "../meeting-work/ExampleTopic/2026-12-01-paper-reading" --strict
 
 # 模板更新后，把共享样式和脚本同步到已有场次（本场自己加的样式保留）
-python3 tools/meeting/reading.py refresh "../meeting-work/ExampleTopic/2026-12-01-paper-reading"
+python3 -B "tools/meeting/reading.py" refresh "../meeting-work/ExampleTopic/2026-12-01-paper-reading"
 ```
 
 `--editor` 支持 `vscode`、`cursor`、`zed`、`sublime`。
+
+`build` 会把 PNG 图转成无损 WebP 再嵌入，图片部分一般能小一半左右。每张图都逐像素核对，色彩配置也一并带上；只有完全一致、而且确实更小的才换，其余照原样嵌入 PNG。这一步需要 Pillow（`python3 -m pip install pillow`），没装时 PNG 原样嵌入，并会提示一行。`watch` 预览不做转换，保存后刷新不受影响。
 
 ## 在预览里能做的事
 
 | 操作 | 效果 |
 |---|---|
+| `I` 或 Ideas | 给当前页留修改要求，保存到 `Thoughts.md`。 |
+| `E` 或 Edit slide | 编辑当前页 Markdown，按 ⌘S / Ctrl+S 保存，Esc 取消。若其他地方已改稿，复制当前草稿后取消并重新打开。改顺序或跨页编辑时直接改文件。 |
+| 手机上点 Enlarge figure | Paramecium 版式可横向查看原图和标记。点 Fit figure 回到整图。 |
 | 保存 `slides.md` | 页面自动刷新，停在当前页。 |
 | 粘贴或拖入一张图片 | 存进 `figs/`。当前页有空框时填进空框，否则在这一页加一行图。 |
 | 按住 Alt 在图上拖动 | 画一个红框，同时把 `box="…"` 写回这张图所在的那一行。 |
 | Alt + 单击红框的边 | 删掉这个红框。 |
 | Alt + 单击标题、要点或图 | 跳到 `slides.md` 的对应行（没有指定 `--editor` 时复制 `slides.md:行号`）。 |
-| `N` | 展开或收起这一页的中文讲稿。 |
 
-顶部小条显示当前页的行号。这一页超出画布、字数超了、图还没有，都会在小条里提示。
+底栏的 Issues 会列出超出画布、篇幅过长或缺图的提示。模板按实际换行、图注和剩余空间调整间距与字号。仍放不下时，助手将补充证据移入 `brief.md`，或按独立发现拆页，保留原图、出处和原有笔记编号。
 
 ## `slides.md` 写法
 
@@ -79,8 +128,6 @@ title: Read · TimeProbe
 
 => The probe is linear. A model may still keep time in a form this test cannot read.
 
-Note:
-这一页的中文讲稿：先指哪里，哪两个数一起看，用哪句话接下一页。
 ```
 
 ### 版式自动排
@@ -89,12 +136,12 @@ Note:
 
 | 这一页的图 | 排法 |
 |---|---|
-| 一张宽图（宽是高的两倍以上） | 图横跨上方，文字在下。 |
+| 一张宽图（宽是高的两倍以上） | Paramecium 按写作顺序安排。图片放在文字最后就通栏置底，否则置顶。 |
 | 一张偏方的图 | 图在左，文字在右。 |
 | 两张图 | 并排成一行，高度对齐，文字在下。 |
 | 一张很长的横幅加一张小图 | 横幅在上，小图和文字在下面并排。 |
 
-想指定时写 `layout: top`、`side`、`row` 或 `stack`。自动结果不合适时再手动分栏：单独一行的 `===` 表示上面是通栏区域，单独一行的 `+++` 表示换一栏，`split: 47/53` 和 `hero-split: 60/40` 设宽度比例。
+需要指定时写 `layout: top`、`bottom`、`side`、`row` 或 `stack`。手动分栏时，单独一行的 `===` 表示上面是通栏区域，单独一行的 `+++` 表示换一栏，`split: 47/53` 和 `hero-split: 60/40` 设宽度比例。
 
 ### 常用标记
 
@@ -110,20 +157,20 @@ Note:
 | `{box="x y w h"}` | 接在图的后面，在图上画红框。四个数是左、上、宽、高，按图的百分比。可以写多个。 |
 | `{tag="x y 文字"}` | 在图上的这个位置写一句红色批注。 |
 | `- **标签**: 内容` | 要点。最多三条，每条一行。 |
-| `=> 一句话` | 自己的判断，红色，带箭头。 |
+| `=> 一句话` | 自己的判断。经典版整行红色，Paramecium 版仅箭头标红。 |
 | `**加粗**`、`[红色]{.red}`、`[灰色]{.muted}` | 行内强调。 |
 | `[1,000×]{.big}` | 没有图的页面上放一个大数字。 |
 | `### 标签 · 补充说明` | 栏内小节标题。 |
 | `^ 说明文字` | 灰色小号脚注。 |
 | `> **Limit** 内容` | 结论条。 |
 | `steps: on` | 按块分步出现（写在顶部或单页）。 |
-| `Note:` | 之后到这一页结束都是讲稿，同时导出到 `notes.md`。 |
+| `Note:` | 兼容旧稿。已有讲稿保存在本地，预览编辑器不会显示或改写它。新稿默认不写讲稿。 |
 
 表格仍然可以写（标准 Markdown 表格），只建议用在备份页。
 
 ### 字数上限
 
-`check` 和预览顶部小条按这些上限提醒：有图的页面全页 75 词，每条要点 26 词，要点加判断最多 4 条，标题 76 个字符。两个汉字算一个词。超出的内容挪到 `Note:` 里讲。
+`check` 和预览底栏会检查篇幅。有图的页面全页 75 词，每条要点 26 词，要点加判断最多 4 条，标题 76 个字符。两个汉字算一个词。
 
 截图在 1080p 投影上被放大超过 1.3 倍时也会提醒。先把 PDF 放大再截。
 

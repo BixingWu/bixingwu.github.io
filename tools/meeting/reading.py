@@ -2,6 +2,9 @@
 """Paper-reading decks written in one Markdown file.
 
   reading.py new DIR --title TITLE [--paper "Stage=Paper"]...   start a session
+  reading.py new DIR --title TITLE --folio VAULT [--notion MD]  start from paper cards or a reading list
+  reading.py thoughts DIR                                       see the presenter's new questions and local edits
+  reading.py changes DIR --folio VAULT [--notion MD]             locate changed sources without rewriting the deck
   reading.py watch DIR                                           preview in the browser; reloads when a file is saved
   reading.py check DIR                                           list slides that carry too much text or lack a figure
   reading.py build DIR                                           write report.html, with thumbnails
@@ -13,6 +16,7 @@ reading. reading-agent.md tells an assistant how to turn those notes into slides
 
 import argparse
 from datetime import date
+from hashlib import sha256
 import html
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -28,6 +32,8 @@ import time
 from urllib.parse import quote
 import webbrowser
 
+import reading_ideas
+
 HERE = Path(__file__).resolve().parent
 SHARED_CSS = ("research-layouts.css", "reading-layouts.css")
 MOTION = "reading-motion.js"
@@ -40,10 +46,10 @@ NOTE_TEMPLATE = "reading-note.md"
 FRAGMENT = BUILD_DIR + "/slides.html"
 PREVIEW = BUILD_DIR + "/preview.html"
 NOTES = "notes.md"
-DECK_KEYS = ("title", "footer", "stages", "steps")
+DECK_KEYS = ("title", "footer", "stages", "steps", "theme")
 SLIDE_KEYS = ("layout", "stage", "kicker", "source", "title", "split", "hero-split", "steps", "class", "slot", "band")
 # How a slide places its figures. "auto" picks from the shape of the figures; the others force one arrangement.
-ARRANGEMENTS = ("auto", "top", "side", "row", "stack")
+ARRANGEMENTS = ("auto", "top", "side", "row", "stack", "bottom")
 # What one slide may carry before "check" and the preview say so. A group meeting reads the figure, not the text.
 # "stretch": a picture may be drawn this much wider than its own pixels before it looks soft.
 BUDGET = {"words": 75, "text-only": 110, "bullet": 26, "bullets": 4, "headline": 76, "stretch": 1.3}
@@ -248,6 +254,7 @@ def parse_slide(first, lines):
         if not text:
             index += 1
         elif text.lower() in {"note:", "notes:"}:
+            slide["notes_start"] = index
             slide["notes"] = "\n".join(lines[index + 1:]).strip()
             break
         elif text == "===":
@@ -463,6 +470,8 @@ def figure_path(block, folder):
     if re.match(r"[a-z]+:", target, re.I) or target.startswith("/"):
         raise SourceError(line, f'Figure "{target}": use a file inside this folder, e.g. figs/name.png.')
     path = folder / target
+    if folder.resolve() not in path.resolve().parents:
+        raise SourceError(line, f'Figure "{target}" is outside the session. Keep images in figs/.')
     if path.suffix.lower() != ".svg" and path.suffix.lower() not in RASTER:
         raise SourceError(line, f"{target}: figures are .svg or an image ({', '.join(sorted(RASTER))}).")
     return path if path.is_file() else None
@@ -576,7 +585,7 @@ def render_blocks(blocks, state, dev):
     return "\n".join(out)
 
 
-def arrange(slide, mode, folder):
+def arrange(slide, mode, folder, follow_order=False):
     """Place the figures of a slide written without "===" and "+++".
 
     Figures lead and text follows. A wide figure runs across the top; a squarer one stands on the left with the
@@ -588,6 +597,12 @@ def arrange(slide, mode, folder):
     if not figures or not text:
         return None, None, None
     ratios = [figure_ratio(block, folder) for block in figures]
+    if mode == "auto" and follow_order and len(figures) == 1 and ratios[0] >= 2 and figures[0] is blocks[-1]:
+        mode = "bottom"
+    if mode == "bottom":
+        # The explanation comes first in both the visual and the reading order.
+        slide["columns"] = [text + figures]
+        return mode, None, None
     if mode == "auto":
         if len(figures) == 1:
             mode = "top" if ratios[0] >= 2 else "side"
@@ -634,10 +649,11 @@ def count_words(text):
 
 def lint(slide, layout, folder):
     """What makes a slide hard to read from the back of the room. Each entry is (line, message)."""
-    if layout == "cover":
-        return []
     found = []
     blocks = [block for column in slide["hero"] + slide["columns"] for block in column]
+    if layout == "cover":
+        return [(b["line"], f'{b["path"]} {WAITING}; supply the cover figure or omit it')
+                for b in blocks if b["kind"] == "figure" and figure_path(b, folder) is None]
     total = 0
     points = 0
     if slide["headline"]:
@@ -653,7 +669,7 @@ def lint(slide, layout, folder):
                 total += size
                 points += 1
                 if size > BUDGET["bullet"]:
-                    found.append((line, f'{size} words in one point; say it in {BUDGET["bullet"]} or fewer and move the rest to Note:'))
+                    found.append((line, f'{size} words in one point. Keep it to {BUDGET["bullet"]} or fewer.'))
         elif kind in {"p", "take", "callout", "note", "label"}:
             size = count_words(block["text"])
             total += size
@@ -683,10 +699,9 @@ def lint(slide, layout, folder):
     if total > BUDGET["words" if pictured else "text-only"]:
         found.append((slide["line"], f'{total} words on this slide (budget {BUDGET["words"]}); the figure should do the talking'
                       if pictured else f'{total} words on this slide (budget {BUDGET["text-only"]} without a figure)'))
-    if "source" in slide["keys"] and not any(block["kind"] == "figure" for block in blocks):
+    section = slide["keys"].get("kicker", ("",))[0].partition("·")[0].strip().lower()
+    if "source" in slide["keys"] and not pictured and section not in {"discussion", "summary"}:
         found.append((slide["line"], "a paper slide without a figure; add the figure that carries the point"))
-    if not slide["notes"].strip():
-        found.append((slide["line"], "no speaker notes; add Note: and what to say"))
     return sorted(found)
 
 
@@ -703,6 +718,9 @@ def switch(value, line, default, name="steps"):
 def render_deck(text, folder, dev=False):
     """slides.md to slide sections. Returns the HTML and what the preview needs to know about each slide."""
     settings, chunks = split_source(text)
+    theme, theme_line = settings.get("theme", ("classic", 0))
+    if theme not in {"classic", "paramecium"}:
+        raise SourceError(theme_line, "theme is classic or paramecium.")
     deck_title = settings.get("title", ("", 0))[0]
     footer = settings.get("footer", (deck_title, 0))[0]
     stages = [name.strip() for name in settings.get("stages", ("", 0))[0].split(",") if name.strip()]
@@ -738,7 +756,9 @@ def render_deck(text, folder, dev=False):
         slot = int(keys["slot"]) if "slot" in keys else next(free)
         state.update(steps=switch(keys.get("steps"), where.get("steps"), deck_steps), seen=False, step=0)
         classes = ["slide", "rd"] + (["cover", "rd-cover"] if layout == "cover" else []) + keys.get("class", "").split()
-        attributes = [f'class="{" ".join(classes)}"', f'data-slide-title="{html.escape(title, quote=True)}"',
+        if theme == "paramecium":
+            classes.append("rd-paramecium")
+        attributes = [f'class="{html.escape(" ".join(classes), quote=True)}"', f'data-slide-title="{html.escape(title, quote=True)}"',
                       f'data-note-page="{slot}"']
         if dev:
             attributes.append(f'data-l="{slide["line"]}"')
@@ -778,7 +798,9 @@ def render_deck(text, folder, dev=False):
             top = []
             if keys.get("kicker"):
                 top.append(f'<p class="rd-kicker"{mark(where["kicker"], dev)}>{inline(keys["kicker"], where["kicker"])}</p>')
-            if stage:
+            elif stage and theme == "paramecium":
+                top.append(f'<p class="rd-kicker"{mark(where["stage"], dev)}>{html.escape(stage)}</p>')
+            if stage and theme != "paramecium":
                 position = [name.lower() for name in stages].index(stage.lower())
                 items = "".join(f'<li aria-current="step">{html.escape(name)}</li>' if index == position
                                 else f"<li>{html.escape(name)}</li>" for index, name in enumerate(stages))
@@ -792,7 +814,7 @@ def render_deck(text, folder, dev=False):
             placed = hero_shares = column_shares = None
             hero_numbers = column_numbers = None
             if not slide["hero"] and len(slide["columns"]) == 1:
-                placed, hero_shares, column_shares = arrange(slide, arrangement, folder)
+                placed, hero_shares, column_shares = arrange(slide, arrangement, folder, theme == "paramecium")
             elif arrangement != "auto":
                 raise SourceError(where["layout"], f'layout: {arrangement} places the figures for you, so the slide '
                                   'takes no "===" or "+++" line. Remove them, or remove this setting.')
@@ -859,7 +881,8 @@ def render_deck(text, folder, dev=False):
                          f'{source_html}<span class="rd-page">{number}</span></footer>')
         parts.append("</section>")
         out.append("\n".join(parts))
-        info.append({"number": number, "line": slide["line"], "title": title, "notes": slide["notes"],
+        info.append({"number": number, "slot": slot if "slot" in keys else None,
+                     "line": slide["line"], "title": title, "notes": slide["notes"],
                      "warnings": [{"line": line, "message": message} for line, message in lint(slide, layout, folder)]})
     banner = f"<!-- Generated from {SOURCE} by tools/meeting/reading.py. Edit {SOURCE}, not this file. -->\n"
     return banner + "\n".join(out) + "\n", info, deck_title
@@ -887,8 +910,10 @@ def convert(folder, dev=False):
         raise SourceError(0, f"{source} does not exist. Start a session with: reading.py new DIR --title TITLE")
     fragment, info, title = render_deck(source.read_text(encoding="utf-8"), folder, dev)
     write_if_changed(folder / FRAGMENT, fragment)
-    if any(slide["notes"] for slide in info):
-        write_if_changed(folder / NOTES, notes_file(title, info))
+    notes = folder / NOTES
+    if any(slide["notes"] for slide in info) or (
+            notes.is_file() and f"由 `{SOURCE}` 生成。" in notes.read_text(encoding="utf-8")[:500]):
+        write_if_changed(notes, notes_file(title, info))
     manifest = folder / "meeting.json"
     if manifest.is_file():
         project = json.loads(manifest.read_text(encoding="utf-8"))
@@ -898,13 +923,20 @@ def convert(folder, dev=False):
     return info
 
 
-def assemble(folder, output=None, previews=True):
-    """Hand the fragment to build_deck.py, which adds the player and inlines images."""
+def assemble(folder, output=None, previews=True, webp=True, only=()):
+    """Hand the fragment to build_deck.py, which adds the player and inlines images. PNG figures go in as lossless
+    WebP where that is smaller and every pixel matches; the live preview leaves them as they are, to stay quick."""
     command = [sys.executable, str(HERE / "build_deck.py"), "--project", str(folder / "meeting.json")]
     if output:
         command += ["--output", str(output)]
+    if only:
+        command += ["--compare", str(output)]
+        for number in only:
+            command += ["--only-slide", str(number)]
     if not previews:
         command.append("--no-previews")
+    if webp:
+        command.append("--lossless-webp")
     result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if result.returncode:
         raise RuntimeError((result.stderr or result.stdout).strip() or "build_deck.py failed.")
@@ -932,20 +964,43 @@ def session(path):
     return folder
 
 
+def report_warnings(info):
+    count = 0
+    for slide in info:
+        for warning in slide["warnings"]:
+            count += 1
+            print(f'{SOURCE}:{warning["line"]}: slide {slide["number"]} ({slide["title"]}): {warning["message"]}')
+    return count
+
+
 def command_build(args):
     folder = session(args.directory)
+    project = json.loads((folder / "meeting.json").read_text(encoding="utf-8"))
+    output = folder / project["output"]
+    previous = folder / BUILD_DIR / "exported-notes.json"
     info = convert(folder)
+    # The exported HTML contains no speaker notes, so compare those separately.
+    notes = [sha256(slide["notes"].encode("utf-8")).hexdigest() for slide in info]
+    if args.only_slide:
+        if not previous.exists() or not output.exists():
+            raise ValueError("No previous export with speaker notes to check. Build the original deck first.")
+        saved = json.loads(previous.read_text(encoding="utf-8"))
+        if len(notes) != len(saved) or any(a != b and n not in args.only_slide
+                                          for n, (a, b) in enumerate(zip(notes, saved), 1)):
+            raise ValueError("Speaker notes or page count changed outside --only-slide. The previous HTML is unchanged.")
+    if args.strict and report_warnings(info):
+        raise ValueError("Review the slides above before export. The previous HTML is unchanged.")
     try:
-        message = assemble(folder, previews=not args.no_previews)
+        message = assemble(folder, output=output, previews=not args.no_previews, only=args.only_slide)
     except RuntimeError as error:
-        if args.no_previews or "preview" not in str(error).lower():
+        if args.strict or args.only_slide or args.no_previews or "preview" not in str(error).lower():
             raise
         print(str(error).strip().splitlines()[-1] + "\nThumbnails skipped. The deck itself is complete.", file=sys.stderr)
         message = assemble(folder, previews=False)
     if message:
         print(message)
-    project = json.loads((folder / "meeting.json").read_text(encoding="utf-8"))
-    print(f"{len(info)} slides → {folder / project['output']}")
+    write_if_changed(previous, json.dumps(notes) + "\n")
+    print(f"{len(info)} slides → {output}")
     waiting = [f'  slide {slide["number"]}: {warning["message"].split(" " + WAITING)[0]}'
                for slide in info for warning in slide["warnings"] if WAITING in warning["message"]]
     if waiting:
@@ -955,11 +1010,7 @@ def command_build(args):
 def command_check(args):
     folder = session(args.directory)
     info = convert(folder)
-    count = 0
-    for slide in info:
-        for warning in slide["warnings"]:
-            count += 1
-            print(f'{SOURCE}:{warning["line"]}: slide {slide["number"]} ({slide["title"]}): {warning["message"]}')
+    count = report_warnings(info)
     print(f"{len(info)} slides, {count} to look at." if count else f"{len(info)} slides, nothing to fix.")
     if count and args.strict:
         raise SystemExit(1)
@@ -988,53 +1039,36 @@ def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "paper"
 
 
-def starter(title, topic, author, day, papers):
-    """A deck in the figure-first shape: per paper one page with its own figure, two points and one judgement."""
-    stages = [stage for stage, _ in papers]
+def starter(title, topic, author, day, papers, materials):
+    """Start with real names only. Questions and working instructions stay in Thoughts.md."""
     parts = [f"""---
 title: {title}
-footer: {topic} · paper reading
-stages: {", ".join(stages)}
+footer: {topic}
+theme: paramecium
 ---
+slot: 1
 
-{topic} · paper reading
+Paper reading
 
 # {title}
 
 {author}
-{day}
+{day}"""]
+    for slot, (stage, paper) in enumerate(papers, 2):
+        key, figure = materials[paper]
+        source = f"\nsource: [arXiv:{key}](https://arxiv.org/abs/{key})" if key else ""
+        parts.append(f"""slot: {slot}
+kicker: {stage}
+title: {paper}{source}
 
-Note:
-开场一句话：今天读哪几篇，各自回答什么问题。"""]
-    for stage, paper in papers:
-        parts.append(f"""stage: {stage}
-kicker: Paper · {stage}
-source: [{paper} · arXiv:0000.00000](https://arxiv.org/abs/0000.00000) · Fig. 0
-title: {stage} · {paper}
+## {paper}
 
-## {paper}: what it does, in one line
+![{paper}]({figure})""")
+    parts.append(f"""slot: {len(parts) + 1}
+kicker: Discussion
+title: Discussion
 
-![{paper} Fig. 0: what the figure shows](figs/{slug(paper)}-fig.png)
-
-- **Mechanism**: what goes in, what is new, what comes out.
-- **Evidence**: the one number that matters, next to its baseline: **00.0 → 00.0%**.
-
-=> My judgement: what the result does not show, or what I would try next.
-
-Note:
-这一页怎么讲：先指图上哪里，哪两个数一起看，用哪句话接下一页。""")
-    points = "\n".join(f"- **{paper}**: what it settles, in a few words." for _, paper in papers)
-    parts.append(f"""kicker: Summary
-title: Summary
-
-## Summary: the one sentence the room should keep
-
-{points}
-
-=> What is still open, and what I would try next.
-
-Note:
-收尾：一句话对比这几篇，再说自己下一步想做什么。""")
+## Discussion""")
     return "\n\n---\n".join(parts) + "\n"
 
 
@@ -1045,14 +1079,25 @@ def command_new(args):
     title = args.title.strip()
     if not title:
         raise SourceError(0, "--title is the title of the talk.")
-    papers = []
-    for value in args.paper or ["Part A=Paper A", "Part B=Paper B", "Part C=Paper C"]:
+    if args.notion and not args.folio:
+        raise ValueError("--notion requires --folio VAULT to match arXiv links to local cards.")
+    if args.folio and args.paper:
+        raise ValueError("Choose --paper for a blank draft, or --folio for the Meeting board or a Notion list.")
+    cards = []
+    if args.folio:
+        import reading_sources
+        cards = reading_sources.select(args.folio, args.notion)
+        if not cards:
+            raise ValueError("No meeting cards found. Check the Folio path and the Meeting board.")
+    papers = [("Paper", card["name"]) for card in cards]
+    blank_papers = args.paper or []
+    for value in blank_papers:
         stage, separator, paper = value.partition("=")
         stage, paper = stage.strip(), (paper if separator else stage).strip()
         if not stage or not paper or "," in stage:
             raise SourceError(0, f'--paper "{value}": write it as "Part=Paper", for example "Read=TimeProbe".')
-        if stage.lower() in (known.lower() for known, _ in papers):
-            raise SourceError(0, f'--paper "{value}": the part "{stage}" is already used.')
+        if paper in (known for _, known in papers):
+            raise SourceError(0, f'--paper "{value}": the paper "{paper}" is already listed.')
         papers.append((stage, paper))
     topic = (args.topic or "Research").strip()
     today = date.today()
@@ -1062,15 +1107,21 @@ def command_new(args):
     try:
         (folder / "figs").mkdir()
         (folder / READING).mkdir()
-        note = (HERE / NOTE_TEMPLATE).read_text(encoding="utf-8")
-        used = set()
-        for stage, paper in papers:
-            name = slug(paper)
-            while name in used:
-                name += "-2"
-            used.add(name)
-            (folder / READING / f"{name}.md").write_text(note.replace("{paper}", paper).replace("{stage}", stage), encoding="utf-8")
-        (folder / SOURCE).write_text(starter(title, topic, args.author, day, papers), encoding="utf-8")
+        materials = {}
+        if cards:
+            materials = reading_sources.prepare(folder, args.folio, cards)
+        else:
+            note = (HERE / NOTE_TEMPLATE).read_text(encoding="utf-8")
+            used = set()
+            for stage, paper in papers:
+                name = slug(paper)
+                while name in used:
+                    name += "-2"
+                used.add(name)
+                (folder / READING / f"{name}.md").write_text(note.replace("{paper}", paper).replace("{stage}", stage), encoding="utf-8")
+                materials[paper] = "", f"figs/{name}-fig.png"
+        markdown = starter(title, topic, args.author, day, papers, materials)
+        (folder / SOURCE).write_text(markdown, encoding="utf-8")
         (folder / "layout.css").write_text(shared_css() + "\n" + own_css(), encoding="utf-8")
         shutil.copyfile(HERE / MOTION, folder / "motion.js")
         project = {"title": title, "slides": [FRAGMENT], "css": "layout.css", "js": "motion.js", "output": "report.html"}
@@ -1079,13 +1130,38 @@ def command_new(args):
             f"# {title}\n\nPaper reading for the group meeting. Private. Not sealed, not published.\n\n"
             "## Numbers, checked against the PDFs\n\n| Slide | Numbers shown | Source (paper, table or figure, page) | Conditions |\n"
             "|---|---|---|---|\n" + "\n".join(f"| {stage} · {paper} | | | |" for stage, paper in papers) + "\n", encoding="utf-8")
-        convert(folder)
+        info = convert(folder)
+        reading_ideas.create(folder, info, [paper for _, paper in papers])
     except BaseException:
         shutil.rmtree(folder)
         raise
-    print(f"Session: {folder}\nNotes:   {folder / READING}/  (one file per paper, written while reading)\n"
+    for card in cards:
+        print(f'Library/{card["name"]}.md · papers/text/{card["citekey"]}.txt · '
+              f'{card.get("refined") or "unverified"} · {card["cover"] if card["image"] else "missing figure"}')
+    print(f"Session: {folder}\nThoughts: {folder / reading_ideas.FILE}\n"
           f"Slides:  {folder / SOURCE}\nPreview: python3 tools/meeting/reading.py watch {args.directory}\n"
           f"An assistant turns the notes into slides by following {HERE / 'reading-agent.md'}")
+
+
+def command_ideas(args):
+    folder = session(args.directory)
+    _, info, _ = render_deck((folder / SOURCE).read_text(encoding="utf-8"), folder)
+    reading_ideas.create(folder, info)
+    pending = reading_ideas.review(folder, info, args.record)
+    print(folder / reading_ideas.FILE)
+    if args.record:
+        print("已记录本轮核对过的想法。")
+    else:
+        print("\n\n".join(pending) or "暂无新的修改要求。")
+
+
+def command_changes(args):
+    import reading_sources
+    folder = session(args.directory)
+    _, chunks = split_source((folder / SOURCE).read_text(encoding="utf-8"))
+    citations = [parse_slide(first, lines)["keys"].get("source", ("",))[0] for first, lines in chunks]
+    changed = list(reading_sources.changes(folder, args.folio, args.notion, citations))
+    print("\n".join(changed) or "No source changes since the session started.")
 
 
 class Preview:
@@ -1101,6 +1177,7 @@ class Preview:
         self.error = None
         self.info = []
         self.page = ""
+        self.source = None
         self.stamp = None
         self.lock = threading.Lock()
 
@@ -1128,8 +1205,9 @@ class Preview:
         info = None
         page = None
         try:
+            source = (self.folder / SOURCE).read_bytes()
             info = convert(self.folder, dev=True)
-            assemble(self.folder, output=self.folder / PREVIEW, previews=False)
+            assemble(self.folder, output=self.folder / PREVIEW, previews=False, webp=False)
             page = (self.folder / PREVIEW).read_text(encoding="utf-8")
         except SourceError as problem:
             error = {"line": problem.line, "message": problem.message}
@@ -1139,7 +1217,7 @@ class Preview:
             self.version += 1
             self.error = error
             if page is not None:
-                self.info, self.page = info, page
+                self.info, self.page, self.source = info, page, source
         if error:
             where = f"{SOURCE}:{error['line']}: " if error["line"] else ""
             print(f"  ✗ {where}{error['message']}", flush=True)
@@ -1161,21 +1239,23 @@ class Preview:
             link = EDITORS.get(self.editor, "")
             return {"version": self.version, "error": self.error, "source": SOURCE,
                     "path": str(self.folder / SOURCE), "editor": link,
-                    "slides": [{"line": slide["line"], "notes": slide["notes"], "warnings": slide.get("warnings", [])}
+                    "ideas": (self.folder / reading_ideas.FILE).is_file(),
+                    "slides": [{"line": slide["line"], "slot": slide["slot"], "warnings": slide.get("warnings", [])}
                                for slide in self.info]}
 
     def document(self):
         with self.lock:
             page = self.page
+            config = {"token": self.token, "version": self.version}
         client = (HERE / WATCH).read_text(encoding="utf-8")
         if not page:
             page = ("<!doctype html><meta charset=\"utf-8\"><title>Preview</title>"
                     "<body style=\"font: 16px/1.5 system-ui; margin: 3rem\"><p>Waiting for the first good build…</p></body>")
         # The deck forbids every network request. The preview page alone may talk to this server, to reload
-        # itself and to save a pasted figure. A built report.html keeps the strict policy.
+        # itself and to save slide edits. A built report.html keeps the strict policy.
         page = re.sub(r'(<meta http-equiv="Content-Security-Policy" content="[^"]*)(")',
                       lambda match: match[1] + "; connect-src 'self'" + match[2], page, count=1)
-        tag = (f"<script>window.readingWatch = {json.dumps({'token': self.token})};</script>\n"
+        tag = (f"<script>window.readingWatch = {json.dumps(config)};</script>\n"
                "<script>\n" + client.replace("</script", "<\\/script") + "\n</script>\n")
         head, closing, tail = page.rpartition("</body>")
         return head + tag + closing + tail if closing else page + tag
@@ -1186,6 +1266,63 @@ class Preview:
 
     def save(self, lines):
         (self.folder / SOURCE).write_text("\n".join(lines), encoding="utf-8")
+
+    def edit(self, request, idea=False):
+        """Read or replace the current slide or its private instruction, against the preview's snapshot."""
+        if not isinstance(request, dict) or type(request.get("slide")) is not int:
+            raise SourceError(0, "Choose a slide number.")
+        path = self.folder / SOURCE
+        conflict = "The source changed. Copy your edits, then cancel and reopen this slide."
+        with self.writing:
+            with self.lock:
+                if self.error or request.get("version") != self.version or self.source is None:
+                    raise SourceError(0, conflict)
+                snapshot = self.source
+                info = self.info
+            if path.read_bytes() != snapshot:
+                raise SourceError(0, conflict)
+            number = request["slide"]
+            if idea:
+                if not 1 <= number <= len(info) or not info[number - 1]["slot"]:
+                    raise SourceError(0, "This slide needs a stable slot before you can save ideas.")
+                return reading_ideas.edit(self.folder, info[number - 1], request)
+            source = snapshot.decode("utf-8")
+            _, chunks = split_source(source)
+            if not 1 <= number <= len(chunks):
+                raise SourceError(0, "Slide not found.")
+            first, lines = chunks[number - 1]
+            # Keep private legacy notes out of the browser and preserve their bytes on save.
+            original = parse_slide(first, lines)
+            body = lines[:original.get("notes_start")]
+            used = [i for i, line in enumerate(body) if line.strip()]
+            if not used:
+                raise SourceError(first, "Add slide content in slides.md before editing this page.")
+            if "text" not in request:
+                return {"text": "\n".join(lines[used[0]:used[-1] + 1])}
+            if not isinstance(request["text"], str) or not request["text"].strip():
+                raise SourceError(first, "A slide cannot be empty.")
+            text = re.sub(r"\r\n?", "\n", request["text"]).strip("\n")
+            replacement = text.split("\n")
+            if any(line.strip() == "---" for line in replacement):
+                raise SourceError(first, 'Edit one slide at a time. Remove the "---" separator.')
+            slide = parse_slide(first, replacement)
+            if "notes_start" in slide:
+                raise SourceError(first, "Edit slide content only. Save private ideas in Thoughts.md.")
+            if not (slide["headline"] or any(slide["hero"]) or any(slide["columns"])):
+                raise SourceError(first, "Keep some content on the slide.")
+            if slide["keys"].get("slot", ("",))[0] != original["keys"].get("slot", ("",))[0]:
+                raise SourceError(first, "Keep the original slot so notes stay on the same slide.")
+            breaks = list(re.finditer(r"\r\n?|\n", source))
+            starts = [0] + [match.end() for match in breaks]
+            start = starts[first - 1 + used[0]]
+            end = starts[first - 1 + used[-1]] + len(lines[used[-1]])
+            updated = source[:start] + text.replace("\n", breaks[0][0] if breaks else "\n") + source[end:]
+            render_deck(updated, self.folder, dev=True)
+            if path.read_bytes() != snapshot:
+                raise SourceError(first, conflict)
+            if updated != source:
+                path.write_bytes(updated.encode("utf-8"))
+            return {"saved": True}
 
     def paste(self, data, number):
         """A picture pasted or dropped on the preview: keep it in figs/ and show it on that slide."""
@@ -1276,6 +1413,11 @@ class Preview:
 
 def command_watch(args):
     folder = session(args.directory)
+    # The player keys device notes by pathname. Keep the legacy URL for existing
+    # decks and give each Folio session a stable, private namespace on localhost.
+    root = "/"
+    if (folder / READING / "sources.json").is_file() or (folder / reading_ideas.FILE).is_file():
+        root = "/" + sha256(str(folder).encode()).hexdigest()[:16] + "/"
     preview = Preview(folder, args.editor)
     preview.stamp = preview.fingerprint()
     preview.build()
@@ -1292,9 +1434,14 @@ def command_watch(args):
 
         def do_GET(self):
             path = self.path.split("?", 1)[0]
-            if path == "/":
+            if path == root:
                 self.reply(preview.document(), "text/html")
-            elif path == "/__state":
+            elif path == "/":
+                self.send_response(302)
+                self.send_header("Location", root)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+            elif path == root + "__state":
                 self.reply(json.dumps(preview.state(), ensure_ascii=False), "application/json")
             else:
                 self.send_error(404)
@@ -1318,10 +1465,12 @@ def command_watch(args):
                 self.send_error(403)
                 return
             try:
-                if path == "/__paste":
+                if path == root + "__paste":
                     result = preview.paste(data, int(self.headers.get("X-Slide") or 0))
-                elif path == "/__outline":
+                elif path == root + "__outline":
                     result = preview.outline(json.loads(data.decode("utf-8")))
+                elif path in {root + "__edit", root + "__idea"}:
+                    result = preview.edit(json.loads(data.decode("utf-8")), idea=path == root + "__idea")
                 else:
                     self.send_error(404)
                     return
@@ -1343,7 +1492,7 @@ def command_watch(args):
             continue
     if server is None:
         raise RuntimeError(f"No free port from {args.port} to {args.port + 19}.")
-    address = f"http://127.0.0.1:{server.server_address[1]}/"
+    address = f"http://127.0.0.1:{server.server_address[1]}{root}"
     print(f"Preview: {address}\nEditing: {folder / SOURCE}\nSave the file and the page reloads on the same slide. Ctrl+C stops.", flush=True)
     threading.Thread(target=preview.watch, daemon=True).start()
     if not args.no_open:
@@ -1365,9 +1514,20 @@ def main():
     new.add_argument("--title", required=True, help="Title of the talk, shown on the cover")
     new.add_argument("--topic", help='Short field name for the cover and the footer, e.g. "Video memory"')
     new.add_argument("--paper", action="append", help='One part of the talk as "Part=Paper"; repeat in talk order')
+    new.add_argument("--folio", type=Path, help="Read the Meeting board from a local Folio vault")
+    new.add_argument("--notion", type=Path, help="Use this Notion Markdown file's arXiv links in order instead of the board")
     new.add_argument("--author", default="Bixing Wu")
     new.add_argument("--date", help='Shown under the author, e.g. "7 December 2026". Default: today')
     new.set_defaults(run=command_new)
+    ideas = commands.add_parser("thoughts", help="Create Thoughts.md if absent and list new directions")
+    ideas.add_argument("directory")
+    ideas.add_argument("--record", action="store_true", help="Mark these directions as handled after reviewing the slides")
+    ideas.set_defaults(run=command_ideas)
+    changes = commands.add_parser("changes", help="List changed sources and currently affected slides, without writing")
+    changes.add_argument("directory")
+    changes.add_argument("--folio", type=Path, required=True)
+    changes.add_argument("--notion", type=Path, help="Updated Notion Markdown if used at creation")
+    changes.set_defaults(run=command_changes)
     watch = commands.add_parser("watch", help="Preview in the browser and rebuild on every save")
     watch.add_argument("directory")
     watch.add_argument("--port", type=int, default=8137)
@@ -1377,8 +1537,11 @@ def main():
     build = commands.add_parser("build", help="Write the final report.html")
     build.add_argument("directory")
     build.add_argument("--no-previews", action="store_true", help="Skip thumbnails (no Node.js or Playwright needed)")
+    build.add_argument("--strict", action="store_true", help="Keep the last export if a slide check or thumbnail fails")
+    build.add_argument("--only-slide", action="append", type=int, default=[], metavar="N",
+                       help="Allow edits only on this page of the last export, including speaker notes (repeatable)")
     build.set_defaults(run=command_build)
-    check = commands.add_parser("check", help="List slides with too much text, a soft figure or no notes")
+    check = commands.add_parser("check", help="List slides with too much text or missing or soft figures")
     check.add_argument("directory")
     check.add_argument("--strict", action="store_true", help="Exit with an error when something is listed")
     check.set_defaults(run=command_check)

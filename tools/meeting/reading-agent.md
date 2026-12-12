@@ -3,15 +3,55 @@
 You turn a presenter's reading notes into a paper-reading deck. The presenter has read the papers and decided what
 matters. Your part is wording, layout and checking. Read this page fully before you write a slide.
 
+## Start with Thoughts.md
+
+For a reading talk, the presenter can give three short answers in chat, in their notes or in the session's
+`Thoughts.md`. Never require a second copy. Fill a new file from the answers already supplied. Label your
+own suggested questions as suggestions. Keep slides, controls and generated examples in English. Keep private
+drafting instructions out of the slides. Do not write speaker notes unless explicitly requested.
+
+1. **What have I read?** Use the named readings in order. Match them to the papers and find the best original
+   evidence. A named selection takes priority over the default board.
+2. **What matters most?** Make this the through-line. Open with a concrete problem. Use a meaningful task or
+   paper name as the kicker. Explain one finding per page. Cite the evidence and note its limits.
+3. **What should we discuss?** End with the presenter's question and a specific observation that motivates it.
+   Distinguish a research goal from a measured result. If the presenter has not given a view, ask a neutral question.
+
+For revisions run `python3 -B "tools/meeting/reading.py" thoughts "DIR"`. Use the current page numbers returned
+for changed sections. Comments belong to stable slots. A removed requirement is a reason to review the page,
+not permission to undo hand edits. Read the current slide, check adjacent transitions and respect the requested
+scope. Preserve figures, outlines and handwritten notes unless the instruction addresses them directly.
+Do not silently expand a one-page edit to other pages. If splitting is needed in a full revision, retain the
+original slot for the main point. Allocate a fresh slot and add a matching heading in Thoughts.md for the new page.
+
 ## What you are given
 
+- **An existing reading workflow.** If the presenter names a Folio board or a Notion reading list, use the
+  source workflow below. Otherwise use the blank note workflow.
 - **A session folder**, private and outside the website repository. If there is none yet, start one from the
   repository root: `python3 tools/meeting/reading.py new DIR --title "…" --topic "…" --paper "Part=Paper" …`
-- **Notes, one per paper**, in the session's `reading/` folder. They may also live in Notion or arrive pasted into
-  the chat; then save each one unchanged as `reading/<paper>.md` first, so the deck can be rebuilt from the folder.
-  Notes are often loose and mix Chinese and English. The headings of `reading-note.md` are a help, not a rule.
+- **Optional notes** in the session's `reading/` folder, in Notion or in chat. Use available material directly.
 - **The papers**: a PDF path or an arXiv number in the note. Use the paper to check, not to add material.
 - **Figure screenshots** in `figs/`, or pasted into the Notion page.
+
+## From Folio or a Notion reading list
+
+Read the vault contract and manifest. For an explicit Notion page, fetch the current body via the connector.
+Keep the private Markdown snapshot outside the site. Preserve the heading order, questions and qualifications.
+Use `reading.py new DIR --title "…" --folio VAULT` with `--notion FILE` for that snapshot. Without the file,
+the command selects live `meeting` cards. Use `reading/sources.json` to locate the chosen cards and paper texts.
+Read only the card section above `## Notes`. Never write to the vault or Notion. A missing `refined` stamp
+means the card is provisional. Verify even a stamped claim against its source and comparison conditions.
+
+The draft contains figure candidates. Inspect them. Prefer an original figure the presenter already chose in
+the note or a previous session if it shows the relevant panel more clearly. Keep unrelated note material,
+local paths, private links and preparation details out of projected text. Keep the source PDF page and figure
+number in `brief.md`. Use a short linked arXiv ID on the slide.
+
+For revisions, fetch the updated body and run `reading.py changes DIR --folio VAULT` with the same selection
+mode. The report compares against creation time. Use the current slide text and speaker notes to decide what
+still needs changing. Preserve hand edits, boxes, the original `slot` and unrelated pages. Keep the citation
+on every slide that uses the source, including discussion slides. Allocate a fresh slot when splitting a page.
 
 ## What you hand back
 
@@ -23,7 +63,12 @@ matters. Your part is wording, layout and checking. Read this page fully before 
 
 ## The page to aim for
 
-One page is **one figure, one claim and one judgement**. It should read from the back of the room in ten seconds.
+One paper page makes **one claim with an original figure**. Add the presenter's judgement when available.
+In `theme: paramecium`, use a short section name, a one-line question or finding, and one or two short lines
+of explanation. A picture pair shares one explanation. Put setup above a wide method figure with
+`layout: bottom`, or a question alongside a square figure with `layout: side`. On a dense paper, give each
+independent finding its own page. Keep a discussion question legible without a picture if the comparison is
+already clear. The classic layout uses the following conventions.
 
 | Part | Rule |
 |---|---|
@@ -34,7 +79,6 @@ One page is **one figure, one claim and one judgement**. It should read from the
 | Judgement | One line starting with `=>`. It is the presenter's own view and is drawn in red: what the result does not show, where it is weak, what to try next. |
 | Outlines | `box=` on the part of the figure a point talks about, two per figure at most. |
 | Numbers | Always with their baseline and unit, as in `42.0 → 47.5%`. Four per page at most. |
-| Notes | `Note:` in Chinese: where to point first, which numbers to read together, the sentence that leads to the next page. Detail from the reading note goes here, not on the page. |
 
 Keep off the page: result tables, boxes named Problem / Method / Results, drawings made to fill space, praise words
 such as "novel" or "powerful", and any number you have not found in the paper.
@@ -67,8 +111,6 @@ title: Read · TimeProbe
 
 => The probe is linear. A model may still keep time in a form this test cannot read.
 
-Note:
-先指图右侧红框里的折线，再读 91.0 和 34.5 这两个数。下一页讲他们怎么补这个缺口。
 ```
 
 - **No layout marks are needed.** Put the figures first and the page arranges itself from their shapes: a wide
@@ -96,28 +138,33 @@ Note:
    | 要点 | The points. Merge or drop until three remain. |
    | 我的判断 | The `=>` line, in the presenter's meaning. |
    | 数字 | Numbers inside the points; every one goes into `brief.md`. |
-   | 随手记 | `Note:`. Never the page. |
+   | 随手记 | Keep private in the reading material. |
 
-   If a note gives no judgement, do not invent one. Write `=> (presenter: your judgement here)` and say so in your
-   report.
+   If a note gives no judgement, omit the judgement line and mention the open point in your handoff.
 3. **Check every number against the paper**: the value, what it measures, and what it is compared with. A number you
    cannot find is removed or reported, never kept in silence. Correct a number in the presenter's own notes only
    with a line in your report.
-4. **Run `python3 tools/meeting/reading.py check DIR`** and shorten until the list holds only what the presenter must
-   do: figures still to come, screenshots to capture larger.
-5. **Run `python3 tools/meeting/reading.py build DIR --no-previews`** to confirm the deck builds. If you can open a
-   page, look at each slide at 1280 × 720: nothing cut off, the figure is the largest thing on the page.
-6. **Report** as described under "What you hand back".
+4. **Run `python3 -B "tools/meeting/reading.py" check "DIR" --strict`**. Resolve missing images from the supplied
+   material. Retain one main point and keep supporting details in `brief.md`. Split genuinely independent findings.
+5. **Export** with `python3 -B "tools/meeting/reading.py" build "DIR" --strict`. For local edits add
+   `--only-slide 3` (repeat per affected page). Use the same interpreter and image encoding as the baseline.
+   Thumbnail generation uses a separate browser. Follow the environment's approval rules. For a browser-free
+   draft use `--no-previews`. Inspect changed slides and neighbors in the built-in browser at 1280 × 720 and
+   390 px wide. Check notes, annotations and sources. Fix overflow at source before handing back.
+6. **Record and report**. Re-read the pending directions. Only after addressing them all run
+   `python3 -B "tools/meeting/reading.py" thoughts "DIR" --record`. Return the Thoughts.md and report.html links,
+   the actual changed pages and any unresolved evidence. No publishing without authorization.
 
-The presenter then opens `python3 tools/meeting/reading.py watch DIR`, pastes missing screenshots, draws outlines
-with Alt-drag, and adjusts the wording.
+In `reading.py watch DIR`, press I for Ideas or E for Edit slide. Save with Cmd+S or Ctrl+S.
+Existing private speaker notes stay in the source and are never sent to either editor.
+The presenter can also paste screenshots and draw outlines with Alt-drag.
 
 ## If the notes are in Notion
 
 With a Notion connector, search for the page by the paper's name inside the database or page the presenter names,
-and fetch it. Save the text unchanged to `reading/<paper>.md`. Image links in a fetched page expire within the
-hour, so save the pictures the note points to into `figs/` straight away, and ask before downloading if your rules
-require it. Without a connector, ask the presenter to paste the page or export it as Markdown.
+and fetch it. For standalone notes, save the text unchanged to `reading/<paper>.md`. For a reading list,
+use the source workflow above. Resolve selected Notion image references with the connector and keep the original
+files in `figs/`. Without a connector, work from an available Markdown export.
 
 ## Limits
 

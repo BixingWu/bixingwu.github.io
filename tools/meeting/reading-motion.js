@@ -7,6 +7,59 @@
   const stepping = navigator.webdriver !== true;
   const inFrame = window.parent !== window;
 
+  if (stage.querySelector(".rd-paramecium")) {
+    const desktop = matchMedia("(min-width: 43.01rem) and (min-height: 30.01rem)");
+    // Measure only the active slide, including the actual line breaks and captions.
+    // Beyond the two readable sizes, leave the content intact and scrollable.
+    function fit() {
+      const slide = slides[current - 1];
+      if (!slide?.classList.contains("rd-paramecium")) return;
+      delete slide.dataset.rdFit;
+      slide.removeAttribute("data-rd-overflow");
+      if (!desktop.matches || !stage.clientHeight) return;
+      const tooTall = () => slide.offsetHeight > stage.clientHeight + 2;
+      if (tooTall()) slide.dataset.rdFit = "compact";
+      if (tooTall()) slide.dataset.rdFit = "tight";
+      slide.toggleAttribute("data-rd-overflow", tooTall() || slide.scrollWidth > stage.clientWidth + 2);
+    }
+    // Recheck after a page change, font load or a resize of the stage (e.g. the sidebar).
+    document.addEventListener("bixing-notes:page", fit);
+    document.fonts?.addEventListener("loadingdone", fit);
+    new ResizeObserver(fit).observe(stage);
+    // A codec without header dimensions or a rotated photo can differ from the estimate.
+    for (const image of stage.querySelectorAll(".rd-paramecium .rd-shot > img")) {
+      const measure = () => {
+        if (!image.naturalHeight) return;
+        const figure = image.closest(".rd-fig");
+        const ratio = image.naturalWidth / image.naturalHeight;
+        if (Math.abs(ratio - Number(figure.style.getPropertyValue("--ar"))) < .0001) return;
+        figure.style.setProperty("--ar", String(ratio));
+        if (!image.closest(".slide").hidden) fit();
+      };
+      if (image.complete) measure();
+      else image.addEventListener("load", measure, { once: true });
+    }
+    fit();
+  }
+
+  // Keep the annotation layer on the picture while a phone reader pans a wide diagram.
+  for (const pane of stage.querySelectorAll(".rd-paramecium:not(.cover) .rd-pane")) {
+    if (!pane.querySelector("img, svg")) continue;
+    const zoom = document.createElement("button");
+    zoom.className = "rd-zoom";
+    zoom.type = "button";
+    zoom.textContent = "Enlarge figure";
+    zoom.setAttribute("aria-expanded", "false");
+    zoom.addEventListener("click", () => {
+      const enlarged = pane.classList.toggle("evidence-scroll");
+      zoom.setAttribute("aria-expanded", String(enlarged));
+      zoom.textContent = enlarged ? "Fit figure" : "Enlarge figure";
+      const mark = enlarged && pane.querySelector(".rd-box");
+      pane.scrollLeft = mark ? mark.offsetLeft + (mark.offsetWidth - pane.clientWidth) / 2 : 0;
+    });
+    pane.after(zoom);
+  }
+
   // Steps: a slide written with "steps: on" carries data-step="1", "2", … on its later sections.
   for (const slide of slides) {
     const last = Math.max(0, ...Array.from(slide.querySelectorAll("[data-step]"), part => Number(part.dataset.step) || 0));

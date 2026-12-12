@@ -3,14 +3,18 @@
 import argparse
 import base64
 from bisect import bisect_right
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 import html
 from html.parser import HTMLParser
+import io
 import json
 import mimetypes
 import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from tempfile import NamedTemporaryFile
@@ -33,10 +37,87 @@ EMBEDDED_DATA = re.compile(
     r"""|(\bdata:(?:[\w.+-]+/[\w.+-]+)?(?:;[^,\s"'()<>]*)?,)([^\s"'()<>]+)""", re.IGNORECASE | re.DOTALL)
 
 
-def inline_media(value, path, mime, parts):
-    payload = base64.b64encode(path.read_bytes()).decode("ascii")
+def inline_media(value, path, mime, parts, smaller=None):
+    data = (smaller or {}).get(path.resolve())
+    if data:
+        mime = "image/webp"
+    payload = base64.b64encode(data or path.read_bytes()).decode("ascii")
     anchor = "#" + parts.fragment if parts.fragment else ""
     return f"data:{mime};base64,{payload}{anchor}"
+
+
+def png_chunks(data):
+    """The chunk types of a PNG file in order; empty when the data is not a PNG."""
+    signature = b"\x89PNG\r\n\x1a\n"
+    kinds = []
+    position = len(signature)
+    while data.startswith(signature) and position + 8 <= len(data):
+        length, kind = struct.unpack(">I4s", data[position:position + 8])
+        kinds.append(kind)
+        position += 12 + length
+    return kinds
+
+
+def lossless_webp(path):
+    """The PNG as lossless WebP, if that is smaller and decodes to the same pixels and colour profile."""
+    from PIL import Image
+    data = path.read_bytes()
+    chunks = set(png_chunks(data))
+    # A browser could show these differently as WebP: 16-bit samples, animation, HDR signalling, or a gamma of
+    # the file's own. They stay PNG.
+    if (data[12:16] != b"IHDR" or len(data) < 25 or data[24] > 8 or {b"acTL", b"cICP", b"mDCv", b"cLLI"} & chunks
+            or ({b"gAMA", b"cHRM"} & chunks and not {b"sRGB", b"iCCP"} & chunks)):
+        return None
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            exif = image.getexif()
+            # Orientation and resolution can change how a browser places the picture.
+            if exif.get(0x0112, 1) != 1 or {0x011A, 0x011B, 0x0128} & set(exif):
+                return None
+            profile = image.info.get("icc_profile")
+            pixels = image.convert("RGBA").tobytes()
+            encoded = io.BytesIO()
+            image.save(encoded, "WEBP", lossless=True, quality=100, method=6, exact=True, icc_profile=profile)
+        webp = encoded.getvalue()
+        with Image.open(io.BytesIO(webp)) as check:
+            same = check.info.get("icc_profile") == profile and check.convert("RGBA").tobytes() == pixels
+    except Exception:  # A picture the encoder cannot take is embedded as it is.
+        return None
+    return webp if same and len(webp) < len(data) else None
+
+
+def webp_versions(parts):
+    """Lossless WebP for each PNG the slides embed, by file, where it is smaller and shows the same picture."""
+    pngs = {}
+
+    def note(value, path, mime, _):
+        if mime == "image/png":
+            pngs.setdefault(path.resolve())
+        return value
+
+    for part in parts:
+        read_fragment(part, note)
+    if not pngs:
+        return {}
+    try:
+        from PIL import features
+        ready = features.check("webp")
+    except ImportError:
+        ready = False
+    if not ready:
+        print("Images: PNG embedded as they are. With Pillow (python3 -m pip install pillow) they are stored as "
+              "lossless WebP, about half the size.")
+        return {}
+    with ThreadPoolExecutor(min(len(pngs), os.cpu_count() or 1)) as pool:
+        smaller = {path: webp for path, webp in zip(pngs, pool.map(lossless_webp, pngs)) if webp}
+    if not smaller:
+        print("Images: PNG embedded as they are; lossless WebP would not be smaller.")
+        return {}
+    count = str(len(pngs)) if len(smaller) == len(pngs) else f"{len(smaller)} of {len(pngs)}"
+    before = sum(path.stat().st_size for path in smaller) / 1e6
+    after = sum(map(len, smaller.values())) / 1e6
+    print(f"Images: {count} PNG stored as lossless WebP with the same pixels, {before:.2f} MB → {after:.2f} MB.")
+    return smaller
 
 
 def media_url(value, fragment, allowed_types, transform):
@@ -587,6 +668,8 @@ def main():
     parser.add_argument("--css", type=Path)
     parser.add_argument("--js", type=Path)
     parser.add_argument("--no-previews", action="store_true", help="Use slide titles and page numbers without rendering thumbnails")
+    parser.add_argument("--lossless-webp", action="store_true",
+                        help="Embed PNG images as lossless WebP where that is smaller, after checking every pixel (needs Pillow)")
     review = parser.add_mutually_exclusive_group()
     review.add_argument("--compare", type=Path, help="Report authored changes against a previous standalone HTML before writing")
     review.add_argument("--check-against", type=Path, metavar="HTML",
@@ -598,7 +681,7 @@ def main():
                         help="With --compare, keep this baseline page intact while permitting insertions and reordering; repeat for other pages")
     args = parser.parse_args()
     inspect = args.outline or args.context is not None
-    if args.fork and (not args.project or inspect or args.compare or args.check_against or args.output or args.only_slide or args.keep_slide or args.no_previews):
+    if args.fork and (not args.project or inspect or args.compare or args.check_against or args.output or args.only_slide or args.keep_slide or args.no_previews or args.lossless_webp):
         parser.error("--fork requires --project and a fresh destination, without build or review options")
     if args.check_against and (not args.project or args.output):
         parser.error("--check-against checks --project without writing an output")
@@ -636,7 +719,8 @@ def main():
         if any(p and p.resolve() == args.output.resolve() for p in inputs) or any(
                 p.is_dir() and p.resolve() == output_dir for p in args.slides):
             raise ValueError("Choose an output outside the slide fragment folder and separate from each input file.")
-        sections = "\n".join(read_fragment(part).strip() for part in parts)
+        transform = partial(inline_media, smaller=webp_versions(parts)) if args.lossless_webp else inline_media
+        sections = "\n".join(read_fragment(part, transform).strip() for part in parts)
         page = assemble(template.read_text(encoding="utf-8"), sections, args.title,
                         args.css.read_text(encoding="utf-8") if args.css else "",
                         args.js.read_text(encoding="utf-8") if args.js else "",

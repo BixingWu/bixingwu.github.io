@@ -97,6 +97,9 @@ async function render() {
         await page.screenshot({type: "png", path: output});
         return;
       }
+      if (await slide.evaluate(section => section.hasAttribute("data-rd-overflow"))) {
+        throw new Error(`Slide ${i + 1} overflows at 1280 × 720. Split the findings or move detail to the speaker notes.`);
+      }
       const jpeg = await page.screenshot({type: "jpeg", quality: 84});
       previews.push("data:image/jpeg;base64," + jpeg.toString("base64"));
     }
