@@ -5,7 +5,7 @@ disableKinds = ["taxonomy", "term", "RSS", "404"]
 
 # Public digest of the browser chosen for each reading. An empty value is read-only.
 [params.slide_editors]
-memory = ""
+memory = "507cf239417f8f534cdcebf1b6f6bb1da38692a74af4756f4bb1ed57f3eafc4f"
 
 [[module.mounts]]
 source = "assets"
