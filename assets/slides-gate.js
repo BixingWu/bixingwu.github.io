@@ -55,6 +55,7 @@
   let accessCode = "";
   let viewerReady = false;
   let notePages = [];
+  let paperLinks = [];
   let editor;
   let reader = false;
   let feedbackTimer;
@@ -305,11 +306,12 @@
   }
   function prepareSlides(html, paired) {
     if (!/\bdata-note-page\s*=/i.test(html)) return [];
-    // A template stays inert while the host reads each slide's stable notes slot.
+    // Read note slots and original paper links before any slide script can run.
     const markup = document.createElement("template");
     markup.innerHTML = html;
     const slides = Array.from(markup.content.querySelectorAll("#slides > section.slide"));
     if (slides.length && slides.every(slide => slide.matches(".rd[data-note-page]"))) {
+      paperLinks = slides.map(slide => Array.from(slide.querySelectorAll(".rd-src a"), a => a.getAttribute("href")));
       if (paired) {
         const tools = document.getElementById("editor-tools").content;
         footer.append(tools.querySelector("#edit-slide"));
@@ -375,6 +377,15 @@
       // Route through the host's own links, never a URL supplied by the sandbox.
       if (message?.type === "bixing-project:home") document.querySelector(".meeting-bar .home-link")?.click();
       if (message?.type === "bixing-project:directory") document.querySelector(".meeting-bar .crumbs a:not(.home-link)")?.click();
+      return;
+    }
+    if (message?.type === "bixing-slide:paper") {
+      // Only the host can open a tab. The viewer supplies an index, never a destination.
+      if (!navigator.userActivation?.isActive || !Number.isSafeInteger(message.index) || message.index < 0) return;
+      const href = paperLinks[slideNumber() - 1]?.[message.index];
+      if (/^https:\/\/arxiv\.org\/abs\/\d{4}\.\d{4,5}(?:v\d+)?$/.test(href)) {
+        window.open(href, "_blank", "noopener,noreferrer");
+      }
       return;
     }
     if (message?.type === "bixing-toolbar:fullscreen") {

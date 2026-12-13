@@ -91,7 +91,7 @@
       });
     })();
   </script>
-  {{- /* The viewer stays offline. Its host handles the two site links. */}}
+  {{- /* The viewer stays offline. Its host handles site and paper links. */}}
   <template id="viewer-head">
   {{ if $privatePage }}
   <script>
@@ -128,6 +128,20 @@
       connect(directory, {{ $directory.RelPermalink }}, "bixing-project:directory");
       label.replaceWith(directory);
     });
+  </script>
+  {{ else }}
+  <script>
+    function openPaper(event) {
+      if (!event.isTrusted || event.defaultPrevented || event.button > 1) return;
+      const link = event.target.closest('.rd-src a[href^="https://arxiv.org/abs/"]');
+      const slide = link?.closest("#slides > section.slide:not([hidden])");
+      if (!slide) return;
+      event.preventDefault();
+      const index = Array.from(slide.querySelectorAll(".rd-src a")).indexOf(link);
+      parent.postMessage({ type: "bixing-slide:paper", index }, "*");
+    }
+    document.addEventListener("click", openPaper);
+    document.addEventListener("auxclick", openPaper);
   </script>
   {{ end }}
   <style>
