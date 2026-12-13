@@ -55,6 +55,7 @@
   let accessCode = "";
   let viewerReady = false;
   let notePages = [];
+  let editor;
   let feedbackTimer;
   let revealTimer;
   // After a download that could not be completed, the codes it was for are kept, so trying again needs nothing retyped.
@@ -207,7 +208,7 @@
     lockDialog.returnValue = "";
     lockDialog.showModal();
   });
-  lockDialog?.addEventListener("close", () => {
+  lockDialog?.addEventListener("close", async () => {
     if (lockDialog.returnValue !== "lock") {
       lockButton.focus({ preventScroll: true });
       return;
@@ -216,6 +217,7 @@
     try { sessionStorage.setItem(lockedKey, "1"); } catch { /* The form still appears, without the note. */ }
     // A share link's code still waiting elsewhere in this tab goes too.
     forgetLink();
+    if (editor) await editor.disconnect();
     location.replace(location.pathname + location.search);
   });
 
@@ -266,12 +268,16 @@
   function selectNotesPage(number) {
     document.dispatchEvent(new CustomEvent("bixing-notes:page", { detail: { slide: number, notePage: notePages[number - 1] } }));
   }
-  function readNotePages(html) {
+  function prepareSlides(html) {
     if (!/\bdata-note-page\s*=/i.test(html)) return [];
     // A template stays inert while the host reads each slide's stable notes slot.
     const markup = document.createElement("template");
     markup.innerHTML = html;
-    return Array.from(markup.content.querySelectorAll("#slides > section.slide"), slide => slide.dataset.notePage);
+    const slides = Array.from(markup.content.querySelectorAll("#slides > section.slide"));
+    if (typeof createSlideEditor === "function" && slides.length && slides.every(slide => slide.matches(".rd[data-note-page]"))) {
+      editor = createSlideEditor({ slides, viewer, lockButton, slideNumber, id });
+    }
+    return slides.map(slide => slide.dataset.notePage);
   }
   // The card gives way to the deck once the deck has loaded, so there is no blank page in between.
   function revealViewer() {
@@ -306,6 +312,7 @@
     } catch { /* The preview panel also works without persistence. */ }
     applySlideHash();
     if (navigation) viewer.contentWindow.postMessage({ type: "bixing-toolbar:attach" }, "*");
+    editor?.restore();
   });
   window.addEventListener("message", event => {
     const message = event.data;
@@ -514,7 +521,7 @@
         } catch { continue; }
         if (pending !== request) return;
         const html = new TextDecoder().decode(plain);
-        if (!privatePage) notePages = readNotePages(html);
+        if (!privatePage) notePages = prepareSlides(html);
         // The policy must precede the author's markup. The outer doctype keeps standards mode.
         viewer.setAttribute("sandbox", "allow-scripts");
         viewer.referrerPolicy = "no-referrer";

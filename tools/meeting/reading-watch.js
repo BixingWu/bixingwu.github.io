@@ -20,25 +20,24 @@
   style.textContent = `
     #rw-chip, #rw-error { font: 12px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme: light; }
     #deck-footer:has(#rw-chip) { grid-template-columns: auto minmax(0,1fr) auto auto; }
-    #deck-footer:has(#rw-chip) .deck-pages { grid-column: 4; }
-    #rw-chip { grid-column: 3; grid-row: 1; display: flex; align-items: center; white-space: nowrap;
+    #rw-chip { grid-column: 4; grid-row: 1; display: flex; align-items: center; white-space: nowrap;
       gap: .3rem; font: 500 14px/1.5 system-ui, sans-serif; }
     #rw-chip button { all: unset; cursor: pointer; color: #224c7e; padding: .5rem .55rem; border-radius: 4px; }
+    #rw-chip #rw-edit { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
     #rw-chip button:hover { background: #eef3f8; }
-    #rw-chip kbd { margin-left: .35rem; font: 12px system-ui; color: #637186; }
     #rw-chip .warn { color: #a03828; }
     #rw-chip button:focus-visible { outline: 2px solid currentColor; }
     @media (max-width: 49rem) {
       #deck-footer:has(#rw-chip) { grid-template-columns: auto minmax(0,1fr) auto; column-gap: .2rem; }
-      #deck-footer:has(#rw-chip) .deck-pages { grid-column: 3; }
+      #deck-footer:has(#rw-chip) .deck-pages { grid-column: 2; }
       #deck-footer:has(#rw-chip) #meeting-notes { grid-column: 1/-1; grid-row: 2; }
-      #rw-chip { grid-column: 2; gap: 0; justify-self: center; font-size: 13px; }
-      #rw-chip :is(kbd, .line) { display: none; }
+      #rw-chip { grid-column: 3; gap: 0; justify-self: end; font-size: 13px; }
+      #rw-chip .line { display: none; }
       #rw-chip button { padding: .6rem .3rem; }
     }
     @media (max-width: 29rem) {
-      #rw-chip { grid-column: 1/-1; grid-row: 2; gap: .8rem; }
-      #deck-footer:has(#rw-chip) #meeting-notes { grid-row: 3; }
+      #rw-chip:has(.warn) { grid-column: 1/-1; grid-row: 2; gap: .8rem; }
+      #deck-footer:has(#rw-chip .warn) #meeting-notes { grid-row: 3; }
     }
     #rw-editor { width: min(52rem, 94vw); padding: 1.1rem; border: 0; border-radius: 8px; color: #222;
       background: white; font: 15px/1.4 system-ui, sans-serif; }
@@ -114,13 +113,14 @@
   const feedback = editor.querySelector("span");
   const [cancel, save] = editor.querySelectorAll("button");
   const editButton = document.createElement("button");
-  editButton.innerHTML = 'Edit slide<kbd aria-hidden="true">E</kbd>';
+  editButton.id = "rw-edit";
+  editButton.type = "button";
+  editButton.title = "Edit";
+  editButton.setAttribute("aria-label", "Edit");
+  editButton.setAttribute("aria-haspopup", "dialog");
+  editButton.innerHTML = '<svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5.5 18.5 9M4 20l4.5-1 11-11a2.47 2.47 0 0 0-3.5-3.5l-11 11z"/></svg>';
   editButton.setAttribute("aria-keyshortcuts", "E");
   editButton.addEventListener("click", () => openEditor());
-  const ideaButton = document.createElement("button");
-  ideaButton.innerHTML = 'Ideas<kbd aria-hidden="true">I</kbd>';
-  ideaButton.setAttribute("aria-keyshortcuts", "I");
-  ideaButton.addEventListener("click", () => openEditor(true));
   const canWriteIdea = slide => state?.ideas === true && Boolean(slide?.slot);
   cancel.onclick = () => editor.close();
   editor.addEventListener("cancel", event => { if (cancel.disabled) event.preventDefault(); });
@@ -139,7 +139,7 @@
     const page = { slide: current, version };
     const request = data => send(idea ? "__idea" : "__edit", JSON.stringify(data), { "Content-Type": "application/json" });
     editor.classList.toggle("idea", idea);
-    editor.querySelector("strong").textContent = idea ? "Slide " + current + " · Thoughts.md" : "Edit slide " + current + " · slides.md";
+    editor.querySelector("strong").textContent = idea ? "Slide " + current + " · Thoughts.md" : "Edit · Slide " + current;
     editor.querySelector("#rw-help").hidden = !idea;
     field.setAttribute("aria-label", idea ? "Ideas for this slide" : "Slide Markdown");
     if (idea) field.setAttribute("aria-describedby", "rw-help");
@@ -195,10 +195,7 @@
     const number = deckReady ? current : 0;
     const slide = state.slides[number - 1];
     const line = picked ?? slide?.line;
-    if (slide && !state.error) {
-      if (canWriteIdea(slide)) chip.append(ideaButton);
-      chip.append(editButton);
-    }
+    if (slide && !state.error) chip.append(editButton);
     if (line && (picked || state.editor)) {
       const where = document.createElement("button");
       where.type = "button";

@@ -6,7 +6,7 @@ disableKinds = ["taxonomy", "term", "RSS", "404"]
 [[module.mounts]]
 source = "assets"
 target = "static/assets"
-files = ["! fonts/**", "! papers/**", "! appearance.js", "! paper-reader.css", "! paper-content.css", "! paper-reader.js", "! slides-gate.css", "! slides-gate.js", "! meeting-directory.css", "! meeting-directory.js"]
+files = ["! fonts/**", "! papers/**", "! appearance.js", "! paper-reader.css", "! paper-content.css", "! paper-reader.js", "! slides-gate.css", "! slides-gate.js", "! slides-editor.js", "! meeting-directory.css", "! meeting-directory.js"]
 
 [[module.mounts]]
 source = "assets"

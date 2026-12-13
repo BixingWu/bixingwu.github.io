@@ -161,11 +161,11 @@ body.mn-host #slide-footer {
   background: #fff;
 }
 body.mn-host #slide-footer {
-  grid-template-areas: "notes screen share lock";
+  grid-template-areas: "notes screen share action";
   grid-template-columns: minmax(0, 1fr) auto auto auto;
 }
 body.mn-host #slide-footer[data-navigation] {
-  grid-template-areas: "previews notes pages screen share lock";
+  grid-template-areas: "previews notes pages screen share action";
   grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
 }
 #slide-footer .deck-tools:not([hidden]) { display: contents; }
@@ -190,7 +190,7 @@ body.mn-host #slide-footer[data-navigation] {
 }
 #enter-fullscreen { grid-area: screen; color: #4a505a; }
 #copy-share-link { grid-area: share; }
-#lock-slides { grid-area: lock; color: #4a505a; }
+#slide-footer :is(#lock-slides, #edit-slide) { grid-area: action; color: #4a505a; }
 @media (hover: hover) {
   .footer-tool:hover { background: #eef3f9; }
 }
@@ -227,9 +227,34 @@ body.mn-host #slide-footer[data-navigation] {
 .gate-dialog form { display: flex; gap: .6rem; margin: .75rem 0 0; justify-content: end; }
 .gate-dialog button { min-width: 5rem; margin: 0; font-size: .9rem; font-weight: 550; background: var(--ink-blue); color: var(--on-fill); }
 .gate-dialog button.quiet { background: var(--surface); color: var(--ink-blue); }
+#slide-editor { width: min(36rem, calc(100% - 2rem)); }
+.edit-heading { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+#slide-editor h2 { font: 600 1.2rem/1.35 var(--text-face); }
+#slide-editor p { margin: .35rem 0 1rem; font-size: .875rem; color: var(--quiet); }
+#edit-form, #edit-fields { display: grid; gap: .9rem; justify-content: stretch; }
+#edit-fields label { display: grid; gap: .3rem; font-size: .84rem; color: var(--body); }
+#edit-fields :is(input, textarea) {
+  width: 100%; padding: .52rem .7rem; min-height: 2.5rem; border-radius: .35rem;
+  border: 1px solid var(--rule-strong); color: var(--ink); background: var(--raised);
+  font: 400 1rem/1.45 var(--text-face); resize: vertical;
+}
+#edit-fields :is(input, textarea):focus { outline: 2px solid var(--ink-blue); outline-offset: -1px; }
+#edit-fields textarea { field-sizing: content; min-height: calc(2lh + 1.04rem + 2px); max-height: 28dvh; }
+#edit-fields:empty, #edit-error:empty { display: none; }
+#edit-error { color: #9a1c10; font-size: .875rem; }
+.edit-actions { display: flex; flex-wrap: wrap; gap: .55rem; justify-content: end; align-items: center; }
+#edit-disconnect, #slide-editor #lock-slides {
+  color: var(--quiet); font-size: .82rem; background: transparent; padding: 0; min-height: 2rem;
+}
+#slide-editor #lock-slides { margin-right: auto; text-align: left; }
+#slide-editor :is(#lock-slides, #edit-disconnect):hover { text-decoration: underline; color: var(--ink-blue); }
+#edit-status:not(:empty) {
+  position: fixed; bottom: 4rem; right: max(1rem, 3vw); color: #fff; background: #263d55;
+  max-width: calc(100vw - 2rem); padding: .55rem .9rem; border-radius: .4rem; font-size: .875rem; pointer-events: none;
+}
 @media (max-width: 38rem) {
   body.mn-host #slide-footer[data-navigation] {
-    grid-template-areas: "previews . pages screen share lock" "notes notes notes notes notes notes";
+    grid-template-areas: "previews . pages screen share action" "notes notes notes notes notes notes";
     grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
   }
   #slide-footer[data-navigation] #meeting-notes { border-top: 1px solid #eef0f2; }
@@ -237,12 +262,14 @@ body.mn-host #slide-footer[data-navigation] {
 /* Leave room for the slide-number editor without shrinking any of the controls. */
 @media (max-width: 27rem) {
   body.mn-host #slide-footer[data-navigation] {
-    grid-template-areas: "previews pages pages pages pages" "notes notes screen share lock";
+    grid-template-areas: "previews pages pages pages pages" "notes notes screen share action";
     grid-template-columns: auto minmax(0,1fr) auto auto auto;
   }
   #slide-footer .deck-pages { justify-self: end; }
   #slide-footer #meeting-notes { border-top: 0; grid-template-columns: minmax(0,1fr); }
   #slide-footer #meeting-notes-label { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  #slide-editor .edit-actions button { min-width: 0; padding-inline: .7rem; }
+  #slide-editor .edit-actions #lock-slides { padding-inline: 0; }
 }
 @media (forced-colors: active) {
   #remember-code { appearance: auto; }

@@ -95,8 +95,9 @@ python3 -B "tools/meeting/reading.py" refresh "../meeting-work/ExampleTopic/2026
 
 | 操作 | 效果 |
 |---|---|
-| `I` 或 Ideas | 给当前页留修改要求，保存到 `Thoughts.md`。 |
-| `E` 或 Edit slide | 编辑当前页 Markdown，按 ⌘S / Ctrl+S 保存，Esc 取消。若其他地方已改稿，复制当前草稿后取消并重新打开。改顺序或跨页编辑时直接改文件。 |
+| 右下角铅笔（Edit）或 `E` | 编辑当前页 Markdown，按 ⌘S / Ctrl+S 保存，Esc 取消。若其他地方已改稿，复制当前草稿后取消并重新打开。改顺序或跨页编辑时直接改文件。 |
+| Add a note… | 在当前浏览器中记录本页的演讲笔记。 |
+| `I` | 给当前页留修改要求，保存到 `Thoughts.md`。 |
 | 手机上点 Enlarge figure | Paramecium 版式可横向查看原图和标记。点 Fit figure 回到整图。 |
 | 保存 `slides.md` | 页面自动刷新，停在当前页。 |
 | 粘贴或拖入一张图片 | 存进 `figs/`。当前页有空框时填进空框，否则在这一页加一行图。 |
@@ -179,6 +180,8 @@ title: Read · TimeProbe
 - 正常向前翻页进入一页时，图和文字依次轻柔进入。跳页、回翻、打印、生成缩略图以及系统开启「减少动态效果」时，直接呈现完整终态。
 - 演示按键：`→` / 空格 / `Page Down` 前进，`←` / `Page Up` 后退，`F` 全屏演示（只留当前页），`Home` / `End` 跳首尾页。
 - 发布到 `GroupMeeting` 后同样支持分步与全屏。发布命令见 [制作和发布组会 Slides](../slides.md)。
+- 在线阅读页可在桌面 Chrome 点铅笔，选中本场的 `slides.md`，编辑当前页文字后按 ⌘S / Ctrl+S。首次写入时允许保存。网页读回文件后才提示已保存。修改只写到所选源稿，分享版本需要另行构建和发布。调整图、布局或 Markdown 结构时请用本地预览。
+- 浏览器只记文件句柄。Disconnect file 会断开关联并恢复共享版画面，保留磁盘上的修改。共享设备上可在编辑框内用 Lock on this device 同时清除已记住的访问码和关联。
 
 ## 交稿前核对
 
