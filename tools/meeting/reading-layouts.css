@@ -392,8 +392,8 @@ ul.rd-list li::before { content: ""; position: absolute; left: .18em; top: .54em
   --edge: max(1.1rem, 2.7cqw);
 }
 .rd-paramecium .slide-heading { gap: calc(var(--u) * .38); }
+.slide.rd-paramecium .rd-kicker, .rd-paramecium .rd-deck { color: #979797; }
 .slide.rd-paramecium .rd-kicker {
-  color: #979797;
   font-size: clamp(1.25rem, calc(var(--u) * 2.5), 3rem);
   letter-spacing: 0;
 }
@@ -447,7 +447,11 @@ ul.rd-list li::before { content: ""; position: absolute; left: .18em; top: .54em
   padding-top: max(.5rem, calc(var(--u) * 1.02));
   font-size: clamp(.84rem, calc(var(--u) * 1.46), 1.7rem);
 }
-.rd-paramecium .rd-deck { min-width: 0; font-size: 1.17em; white-space: normal; }
+.rd-paramecium .rd-deck {
+  min-width: 0;
+  font: 400 1.17em/1.3 "Economica", "Arial Narrow", sans-serif;
+  white-space: normal;
+}
 .rd-paramecium .rd-page { color: var(--muted); }
 .rd-paramecium.rd-cover .report-kind {
   margin-bottom: .2em;
