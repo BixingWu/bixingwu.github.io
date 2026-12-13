@@ -80,7 +80,6 @@
       {{ with resources.FromString "assets/report-fonts.css" $faces | minify | fingerprint }}<link id="report-fonts" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">{{ end }}
       {{ $credit := strings.TrimSuffix "-->" (strings.TrimPrefix "<!-- " (index $license 0)) }}
       {{ with resources.FromString "assets/report-font-licenses.txt" $credit }}<link rel="license" href="{{ .RelPermalink }}">{{ end }}
-      {{ with resources.Get "assets/slides-editor.js" | minify | fingerprint }}<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" defer></script>{{ end }}
     {{ end }}
     {{ with resources.Get "assets/slides-gate.js" | minify | fingerprint }}<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" defer fetchpriority="high"></script>{{ end }}
     <script>

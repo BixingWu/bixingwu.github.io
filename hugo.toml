@@ -3,6 +3,10 @@ defaultContentLanguage = "en"
 title = "Bixing Wu"
 disableKinds = ["taxonomy", "term", "RSS", "404"]
 
+# Public digest of the browser chosen for each reading. An empty value is read-only.
+[params.slide_editors]
+memory = ""
+
 [[module.mounts]]
 source = "assets"
 target = "static/assets"

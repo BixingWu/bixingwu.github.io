@@ -39,7 +39,7 @@
 
   const mediaPolicy = privatePage ? "media-src data: blob:;" : "media-src data:;";
   const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; " + mediaPolicy + " connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'";
-  const viewerHead = document.getElementById("viewer-head")?.innerHTML || "";
+  let viewerHead = document.getElementById("viewer-head")?.innerHTML || "";
   function viewerPrefix() {
     // The sandbox cannot read storage. Give the guide only an explicit appearance, before its first paint.
     const theme = privatePage && document.documentElement.dataset.theme;
@@ -56,6 +56,7 @@
   let viewerReady = false;
   let notePages = [];
   let editor;
+  let reader = false;
   let feedbackTimer;
   let revealTimer;
   // After a download that could not be completed, the codes it was for are kept, so trying again needs nothing retyped.
@@ -266,16 +267,57 @@
     selectNotesPage(number);
   }
   function selectNotesPage(number) {
+    if (reader) return;
     document.dispatchEvent(new CustomEvent("bixing-notes:page", { detail: { slide: number, notePage: notePages[number - 1] } }));
   }
-  function prepareSlides(html) {
+
+  // A viewing code works on any device. The editor is paired separately, per browser
+  // profile and presentation. Only the public digest ever leaves the browser.
+  async function loadPairedEditor() {
+    const tools = document.getElementById("editor-tools");
+    if (!tools) return false;
+    const identify = location.hash === "#browser-id";
+    const name = "slides:editor:" + id;
+    const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    try {
+      let seed = localStorage.getItem(name);
+      if (!seed && identify) {
+        seed = hex(crypto.getRandomValues(new Uint8Array(32)));
+        localStorage.setItem(name, seed);
+      }
+      if (!seed) return false;
+      const digest = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(id + ":" + seed))));
+      if (identify) {
+        history.replaceState(history.state, "", location.pathname + location.search);
+        document.getElementById("browser-id").value = digest;
+        document.getElementById("browser-dialog").showModal();
+      }
+      if (digest !== tools.dataset.browser) return false;
+      const script = document.createElement("script");
+      script.src = tools.dataset.src;
+      script.integrity = tools.dataset.integrity;
+      return await new Promise(resolve => {
+        script.onload = () => resolve(typeof createSlideEditor === "function");
+        script.onerror = () => resolve(false);
+        document.head.append(script);
+      });
+    } catch { return false; }
+  }
+  function prepareSlides(html, paired) {
     if (!/\bdata-note-page\s*=/i.test(html)) return [];
     // A template stays inert while the host reads each slide's stable notes slot.
     const markup = document.createElement("template");
     markup.innerHTML = html;
     const slides = Array.from(markup.content.querySelectorAll("#slides > section.slide"));
-    if (typeof createSlideEditor === "function" && slides.length && slides.every(slide => slide.matches(".rd[data-note-page]"))) {
-      editor = createSlideEditor({ slides, viewer, lockButton, slideNumber, id });
+    if (slides.length && slides.every(slide => slide.matches(".rd[data-note-page]"))) {
+      if (paired) {
+        const tools = document.getElementById("editor-tools").content;
+        footer.append(tools.querySelector("#edit-slide"));
+        document.body.append(tools);
+        editor = createSlideEditor({ slides, viewer, lockButton, slideNumber, id });
+        if (editor) viewerHead += document.getElementById("editor-viewer").innerHTML;
+      }
+      reader = !editor;
     }
     return slides.map(slide => slide.dataset.notePage);
   }
@@ -290,7 +332,14 @@
     viewer.classList.remove("is-loading");
     viewer.classList.add("is-entering");
     if (copyButton) copyButton.hidden = false;
-    if (lockButton) lockButton.hidden = false;
+    if (reader) {
+      // Readers need the navigation row, but no notes editor or local file controls.
+      document.body.classList.add("mn-host");
+      footer.dataset.reader = "";
+      lockButton.hidden = !savedCode();
+      lockButton.textContent = "Forget access";
+      lockButton.setAttribute("aria-label", lockButton.textContent);
+    } else if (lockButton) lockButton.hidden = false;
     if (fullscreenButton) fullscreenButton.hidden = !fullscreenAvailable;
     viewer.focus({ preventScroll: true });
   }
@@ -521,7 +570,11 @@
         } catch { continue; }
         if (pending !== request) return;
         const html = new TextDecoder().decode(plain);
-        if (!privatePage) notePages = prepareSlides(html);
+        if (!privatePage) {
+          const paired = await loadPairedEditor();
+          if (pending !== request) return;
+          notePages = prepareSlides(html, paired);
+        }
         // The policy must precede the author's markup. The outer doctype keeps standards mode.
         viewer.setAttribute("sandbox", "allow-scripts");
         viewer.referrerPolicy = "no-referrer";
