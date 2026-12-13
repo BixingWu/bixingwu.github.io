@@ -6,7 +6,13 @@
 /* One unit follows the stage in both directions, so a slide keeps its proportions
    in a window, on a projector and in full screen. */
 .slide.rd { --u: min(1cqw, 1.72cqh); --rule: #dde1e6; }
-.slide.rd strong { font-family: "Open Sans", sans-serif; font-weight: 700; font-size: .955em; letter-spacing: -.005em; }
+.slide.rd strong,
+.rd-paramecium .rd-sec :is(p, li) > span:is(.em-blue, .em-red) {
+  font-family: "Open Sans", sans-serif;
+  font-weight: 700;
+  font-size: .955em;
+  letter-spacing: -.005em;
+}
 .slide.rd em { font-style: normal; }
 .slide.rd code { font: .9em/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .slide.rd a { color: var(--accent); text-underline-offset: .15em; }
@@ -407,6 +413,7 @@ ul.rd-list li::before { content: ""; position: absolute; left: .18em; top: .54em
   letter-spacing: normal;
 }
 .rd-paramecium .rd-sec strong { color: var(--ink); }
+.rd-paramecium .rd-sec :is(.em-blue, .em-red) strong { color: inherit; font-size: inherit; }
 .slide.rd-paramecium ul.rd-list li { padding-left: .9em; }
 .rd-paramecium ul.rd-list li::before {
   left: .04em;

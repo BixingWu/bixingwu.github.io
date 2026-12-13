@@ -122,7 +122,10 @@ title: Read · TimeProbe
 - **A figure you do not have** still gets its line, with the file name it should have, such as
   `figs/timeprobe_fig3.png`. The page shows an empty frame, and the presenter fills it by pasting a screenshot on
   that slide in the preview. Name files `<paper>_fig<N>.png`.
-- Inline: `**bold**` for the few words and numbers that carry the point, `[text]{.red}`, `[text]{.muted}`,
+- In Paramecium body text, use `[text]{.blue}` for a key mechanism or cue and `[text]{.red}` for a cost,
+  counterexample or open question. Keep each accent short. One or two per page usually suffice.
+  Both are already bold. Keep `**bold**` for neutral emphasis and use only one style per phrase.
+- Other inline styles include `[text]{.muted}` and
   `[1,000×]{.big}` for one large number on a page without a figure.
 - `reading.md` in this folder describes every setting.
 

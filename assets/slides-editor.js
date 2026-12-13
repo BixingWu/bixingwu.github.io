@@ -48,6 +48,51 @@ function readingFields(text, pages) {
   return { parts, rows };
 }
 
+// The paired editor supports one style per phrase. Only plain text and these
+// three marks cross the frame boundary, never HTML from a local file.
+const readingMark = /\*\*([^\s*](?:[^*]*?[^\s*])?)\*\*|\[([^\[\]*]+)\]\{\.(blue|red)\}/g;
+
+function markReading(text, style) {
+  if (style === "bold") return "**" + text + "**";
+  if (style === "blue" || style === "red") return "[" + text + "]{." + style + "}";
+  return text;
+}
+
+function readingRuns(value) {
+  const runs = [];
+  let start = 0;
+  for (const match of value.matchAll(readingMark)) {
+    if (match.index > start) runs.push(value.slice(start, match.index));
+    runs.push({ text: match[1] ?? match[2], style: match[3] || "bold" });
+    start = match.index + match[0].length;
+  }
+  if (start < value.length) runs.push(value.slice(start));
+  return runs;
+}
+
+function formatReadingSelection(field, style) {
+  const { value, selectionStart, selectionEnd } = field;
+  const raw = value.slice(selectionStart, selectionEnd);
+  let text = raw.trim();
+  if (raw && !text) return false;
+  let start = selectionStart + raw.indexOf(text);
+  let end = start + text.length;
+  // A caret within an existing phrase can switch or clear its emphasis.
+  for (const match of value.matchAll(readingMark)) {
+    const after = match.index + match[0].length;
+    if (start >= after || end <= match.index) continue;
+    if (start < match.index || end > after) return false;
+    start = match.index;
+    end = after;
+    text = match[1] ?? match[2];
+    break;
+  }
+  if (!text || /[\[\]*]/.test(text)) return false;
+  field.setRangeText(markReading(text, style), start, end, "select");
+  field.focus();
+  return true;
+}
+
 function reviseReading(text, pages, index, values) {
   const { parts, rows } = readingFields(text, pages);
   const row = rows[index];
@@ -56,7 +101,7 @@ function reviseReading(text, pages, index, values) {
     const next = values[i].trim();
     if (next === value) return;
     if (!next || /[\r\n]|^(?:---$|\+\+\+$|===$|notes?:|!\[|#|[|>{]|=>|⇒|[-*]\s|\d+[.)]\s|<!--)/i.test(next) ||
-        /\]\s*[({]|<br\s*\/?>/i.test(next)) {
+        /\]\s*[({]|<br\s*\/?>/i.test(next.replace(readingMark, "$1$2"))) {
       throw new Error("Use one line per field. For layout or Markdown changes, open the local preview.");
     }
     parts[index] = parts[index].slice(0, offset) + next + parts[index].slice(offset + value.length);
@@ -107,6 +152,7 @@ function createSlideEditor({ slides, viewer, lockButton, slideNumber, id }) {
   const dialog = document.getElementById("slide-editor");
   const form = document.getElementById("edit-form");
   const fields = document.getElementById("edit-fields");
+  const formats = document.getElementById("edit-formats");
   const help = document.getElementById("edit-help");
   const error = document.getElementById("edit-error");
   const status = document.getElementById("edit-status");
@@ -118,13 +164,14 @@ function createSlideEditor({ slides, viewer, lockButton, slideNumber, id }) {
   const pages = slides.map(slide => {
     let paragraph = 0;
     const items = Array.from(slide.querySelectorAll(selector), node => {
-      if (node.querySelector(":not(strong)")) return null;
+      if (Array.from(node.children).some(part => part.childElementCount ||
+          !part.matches("strong, span.em-red, span.em-blue"))) return null;
       const body = node.matches(".rd-sec > p");
       const label = body ? "Text " + ++paragraph : node.matches("h1, h2") ? "Title" :
         node.matches(".byline > span") ? (node.matches(":first-child") ? "Presenter" : "Date") : "Heading";
       const kind = node.matches("h1") ? "#" : node.matches("h2") ? "##" : node.matches(".rd-kicker") ? "kicker:" : "text";
-      const value = Array.from(node.childNodes, part => part.nodeName === "STRONG" ?
-        "**" + part.textContent + "**" : part.textContent).join("");
+      const value = Array.from(node.childNodes, part => markReading(part.textContent,
+        part.nodeName === "STRONG" ? "bold" : part.className?.replace(/^em-/, ""))).join("");
       return { label, body, kind, value };
     });
     return { slot: slide.dataset.notePage, items, images: slide.querySelectorAll(".rd-fig").length,
@@ -143,7 +190,8 @@ function createSlideEditor({ slides, viewer, lockButton, slideNumber, id }) {
     rows.forEach((row, i) => {
       const values = row.map(item => item.value);
       if (values.some((value, j) => value !== displayed[i][j].value)) {
-        viewer.contentWindow.postMessage({ type: "bixing-slide:edit", number: i + 1, selector, values }, "*");
+        viewer.contentWindow.postMessage({ type: "bixing-slide:edit", number: i + 1, selector,
+          values: values.map(readingRuns) }, "*");
       }
     });
     displayed = rows;
@@ -181,6 +229,7 @@ function createSlideEditor({ slides, viewer, lockButton, slideNumber, id }) {
   function showFields() {
     fields.replaceChildren();
     const ready = snapshot != null;
+    formats.hidden = !ready;
     unlink.hidden = !handle;
     save.hidden = !ready;
     connect.hidden = ready || !supported;
@@ -224,6 +273,15 @@ function createSlideEditor({ slides, viewer, lockButton, slideNumber, id }) {
       (fields.querySelector("[autofocus]") || (connect.hidden ? cancel : connect)).focus();
     }
   }
+  let activeField;
+  fields.addEventListener("focusin", event => { activeField = event.target; });
+  formats.onmousedown = event => event.preventDefault();
+  formats.onclick = event => {
+    const style = event.target.dataset.style;
+    if (!style) return;
+    error.textContent = activeField && formatReadingSelection(activeField, style)
+      ? "" : "Select a phrase or click inside an existing highlight.";
+  };
   edit.onclick = () => {
     index = slideNumber() - 1;
     if (!pages[index] || dialog.open) return;
@@ -233,7 +291,7 @@ function createSlideEditor({ slides, viewer, lockButton, slideNumber, id }) {
   connect.onclick = () => open(true);
   unlink.onclick = async () => { await disconnect(); dialog.close(); };
   cancel.onclick = () => dialog.close();
-  dialog.addEventListener("close", () => { snapshot = null; fields.replaceChildren(); });
+  dialog.addEventListener("close", () => { snapshot = null; activeField = null; fields.replaceChildren(); });
   dialog.addEventListener("cancel", event => { if (cancel.disabled) event.preventDefault(); });
   dialog.addEventListener("keydown", event => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s" && !event.isComposing) {

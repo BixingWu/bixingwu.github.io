@@ -206,17 +206,15 @@
       const fields = slide.querySelectorAll(selector);
       if (fields.length !== values.length) return;
       fields.forEach((field, index) => {
-        const value = values[index];
-        if (value === null) return;
-        field.replaceChildren();
-        value.split(/\*\*([^*]+)\*\*/g).forEach((part, i) => {
-          if (i % 2 === 0) field.append(part);
-          else {
-            const strong = document.createElement("strong");
-            strong.textContent = part;
-            field.append(strong);
-          }
-        });
+        const runs = values[index];
+        if (!Array.isArray(runs)) return;
+        field.replaceChildren(...runs.map(run => {
+          if (typeof run === "string") return run;
+          const part = document.createElement(run.style === "bold" ? "strong" : "span");
+          if (run.style === "blue" || run.style === "red") part.className = "em-" + run.style;
+          part.textContent = run.text;
+          return part;
+        }));
       });
       if (!slide.hidden) document.dispatchEvent(new CustomEvent("bixing-notes:page", { detail: { slide: number } }));
     });
@@ -235,6 +233,12 @@
   </div>
   <p id="edit-help">Choose this presentation’s slides.md. Changes are saved to that file only.</p>
   <form id="edit-form" autocomplete="off">
+    <div id="edit-formats" role="group" aria-label="Format selected text" hidden>
+      <button type="button" data-style="bold">Bold</button>
+      <button type="button" data-style="blue">Blue</button>
+      <button type="button" data-style="red">Red</button>
+      <button type="button" data-style="plain" title="Clear emphasis">Clear</button>
+    </div>
     <div id="edit-fields"></div>
     <div id="edit-error" role="alert"></div>
     <div class="edit-actions">
