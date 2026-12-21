@@ -404,6 +404,10 @@
       if (!Number.isSafeInteger(number) || !Number.isSafeInteger(total) ||
           number < 1 || number > total || typeof open !== "boolean") return;
       navigation.update({ number, total, open });
+      // A final slide can still have reveals. Older decks send only the page number.
+      if (number === total && typeof message.moreSteps === "boolean") {
+        nav.querySelector("#next").disabled = !message.moreSteps;
+      }
       previewsOpen = open;
       footer.setAttribute("data-navigation", "");
       return;
