@@ -211,6 +211,32 @@
 </footer>
 <template id="editor-viewer">
   <script>
+    // Enable shortcuts only for a paired, file-capable browser.
+    function enableSlideEditing(event) {
+      if (event.source !== parent || event.data?.type !== "bixing-slide:edit-ready") return;
+      removeEventListener("message", enableSlideEditing);
+      const { selector } = event.data;
+      const slides = Array.from(document.querySelectorAll("#slides > section.slide"));
+      function requestEdit(event) {
+        if (!event.isTrusted || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+            event.target.isContentEditable || event.target.closest("input, textarea, select") ||
+            document.querySelector("dialog[open]")) return;
+        const number = slides.findIndex(slide => !slide.hidden) + 1;
+        if (!number) return;
+        let field;
+        if (event.type === "dblclick") {
+          if (event.target.closest("a, button, figure, [role=button]")) return;
+          const node = event.target.closest(selector);
+          field = Array.from(slides[number - 1].querySelectorAll(selector)).indexOf(node);
+          if (field < 0) return;
+          getSelection()?.removeAllRanges();
+        } else if (event.repeat || event.isComposing || event.key.toLowerCase() !== "e") return;
+        parent.postMessage({ type: "bixing-slide:edit-request", number, field }, "*");
+      }
+      document.addEventListener("dblclick", requestEdit);
+      document.addEventListener("keydown", requestEdit);
+    }
+    addEventListener("message", enableSlideEditing);
     // Only the host can supply a revision. User text never becomes HTML.
     addEventListener("message", event => {
       if (event.source !== parent || event.data?.type !== "bixing-slide:edit") return;
@@ -237,7 +263,7 @@
 {{ $editor := resources.Get "assets/slides-editor.js" | minify | fingerprint }}
 {{ $browser := index site.Params.slide_editors (lower (default "" .Params.project)) }}
 <template id="editor-tools" data-browser="{{ $browser }}" data-src="{{ $editor.RelPermalink }}" data-integrity="{{ $editor.Data.Integrity }}">
-  <button type="button" id="edit-slide" class="footer-tool" title="Edit" aria-label="Edit" aria-haspopup="dialog" aria-controls="slide-editor" hidden>
+  <button type="button" id="edit-slide" class="footer-tool" title="Edit slide (E) or double-click text" aria-label="Edit slide" aria-keyshortcuts="E" aria-haspopup="dialog" aria-controls="slide-editor" hidden>
     <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5.5 18.5 9M4 20l4.5-1 11-11a2.47 2.47 0 0 0-3.5-3.5l-11 11z"/></svg>
   </button>
 <dialog id="slide-editor" class="gate-dialog" aria-labelledby="edit-title" aria-describedby="edit-help">
@@ -258,7 +284,7 @@
     <div class="edit-actions">
       <button type="button" id="edit-cancel" class="quiet">Cancel</button>
       <button type="button" id="edit-connect">Choose file</button>
-      <button type="submit" id="edit-save" hidden>Save</button>
+      <button type="submit" id="edit-save" hidden>Save to slides.md</button>
     </div>
   </form>
 </dialog>

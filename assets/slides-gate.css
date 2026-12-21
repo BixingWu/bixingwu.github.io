@@ -191,6 +191,16 @@ body.mn-host #slide-footer[data-navigation] {
 #enter-fullscreen { grid-area: screen; color: #4a505a; }
 #copy-share-link { grid-area: share; }
 #slide-footer :is(#lock-slides, #edit-slide) { grid-area: action; color: #4a505a; }
+#edit-slide[data-draft] { position: relative; }
+#edit-slide[data-draft]::after {
+  content: "";
+  position: absolute;
+  inset: .45rem .45rem auto auto;
+  width: .42rem;
+  height: .42rem;
+  border-radius: 50%;
+  background: var(--ink-blue);
+}
 @media (hover: hover) {
   .footer-tool:hover { background: #eef3f9; }
 }

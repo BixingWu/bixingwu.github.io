@@ -379,6 +379,13 @@
       if (message?.type === "bixing-project:directory") document.querySelector(".meeting-bar .crumbs a:not(.home-link)")?.click();
       return;
     }
+    if (message?.type === "bixing-slide:edit-request") {
+      // The frame can ask to focus a field. Only the host form can pick or write a file.
+      if (navigator.userActivation?.isActive && !fullscreenElement() && message.number === slideNumber()) {
+        editor?.beginEdit(message.field);
+      }
+      return;
+    }
     if (message?.type === "bixing-slide:paper") {
       // Only the host can open a tab. The viewer supplies an index, never a destination.
       if (!navigator.userActivation?.isActive || !Number.isSafeInteger(message.index) || message.index < 0) return;

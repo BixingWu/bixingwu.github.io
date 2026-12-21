@@ -23,6 +23,34 @@ test("stable slots isolate the selected field, preserving CRLF, figures, setting
   assert.equal(api.reviseReading(source, pages, 1, ["封面"]), source.replace("# Opening", "# 封面"));
 });
 
+test("evidence comments never become fields and survive editing other slides or the same slide", () => {
+  const comments = [
+    "<!-- Fig. 2, Table 3 -->", "<!-- First line", "## Not a heading", "Note:",
+    "![not a figure](figs/b.png)", "source: [private](https://example.org)", "end -->"
+  ].join("\r\n");
+  const text = source.replace("![figure]", comments + "\r\n![figure]")
+    .replace("Private cue", "<!-- This is a private note");
+  const { rows } = api.readingFields(text, pages);
+  assert.deepEqual(Array.from(rows[0], item => item.value), ["Paper", "A question", "The **evidence**."]);
+  assert.equal(api.reviseReading(text, pages, 0, ["Paper", "A question", "New text."]),
+    text.replace("The **evidence**.", "New text."));
+  assert.equal(api.reviseReading(text, pages, 1, ["New cover"]), text.replace("# Opening", "# New cover"));
+});
+
+test("an unclosed comment cannot swallow a separator, notes or the end of the file", () => {
+  for (const text of [source.replace("# Opening", "<!-- hidden"), source.replace("## A question", "<!-- hidden")]) {
+    assert.throws(() => api.readingFields(text, pages), /Unclosed comment.*line \d+/);
+  }
+});
+
+test("file mismatches identify the conflicting page and reason without disclosing Markdown", () => {
+  assert.throws(() => api.readingFields(source.split("slot: 3")[0], pages), /1 slides?.*2/);
+  assert.throws(() => api.readingFields(source.replace("slot: 3", "slot: 7"), pages), /Slide 1 .*slot 3.*missing/);
+  assert.throws(() => api.readingFields(source.replace("example.org", "example.com"), pages), /Slide 1 .*sources/);
+  assert.throws(() => api.readingFields(source.replace("![figure]", "Figure"), pages), /Slide 1 .*figure count/);
+  assert.throws(() => api.readingFields(source.replace("## A", "# A"), pages), /Slide 1 .*text layout/);
+});
+
 test("colored phrases survive saving, live rendering and reopening without changing the notes", async () => {
   const line = "The [cue]{.blue} led to a [miss]{.red}. **Why?**";
   const result = api.reviseReading(source, pages, 0, ["Paper", "A question", line]);
@@ -68,7 +96,7 @@ test("unrelated decks, changed layouts and structural edits are refused", () => 
       source.replace("![figure]", "Figure"), source.replace("## A", "# A")]) {
     assert.throws(() => api.readingFields(text, pages), /match/);
   }
-  for (const changed of ["", "Notes:", "---", "line\n---\nslot: 9", "+++", "![a](a.png)"]) {
+  for (const changed of ["", "Notes:", "---", "line\n---\nslot: 9", "+++", "![a](a.png)", "<aside>Text</aside>", "^ Note"]) {
     assert.throws(() => api.reviseReading(source, pages, 0, ["Paper", "Title", changed]), /one line/);
   }
 });

@@ -6,42 +6,71 @@ function readingFields(text, pages) {
   let current = null;
   let header = true;
   let notes = false;
+  let comment = 0;
+  let settings = parts[0].trim() === "---";
   for (let i = 0; i < parts.length; i += 2) {
     const line = parts[i].trim();
+    if (settings) {
+      if (i && line === "---") settings = false;
+      continue;
+    }
+    // Like parse_slide(), skip whole comment blocks, including private evidence
+    // references. Keep the original lines in parts so edits preserve every byte.
+    if (comment && line === "---") throw new Error("Unclosed comment in slides.md at line " + comment + ".");
     if (line === "---") {
       current = null;
       header = true;
       notes = false;
       continue;
     }
-    if (!line || notes) continue;
+    if (notes) continue;
+    if (comment || line.startsWith("<!--")) {
+      comment = line.includes("-->") ? 0 : comment || i / 2 + 1;
+      header = false;
+      continue;
+    }
+    if (!line) {
+      if (current) header = false;
+      continue;
+    }
     if (/^notes?:$/i.test(line)) { notes = true; continue; }
     if (!current) {
       current = { items: [], links: [], images: 0 };
       sections.push(current);
     }
-    const setting = header && line.match(/^([a-z][a-z-]*):\s+(.*)$/);
+    const setting = header && line.match(/^([a-z][a-z-]*)\s*:(?:\s+(.*))?$/);
     if (setting) {
-      if (setting[1] === "slot") current.slot = setting[2];
+      if (setting[1] === "slot") {
+        if (current.slot || !/^0*[1-9]\d*$/.test(setting[2])) throw new Error("Check the slot at line " + (i / 2 + 1) + ".");
+        current.slot = setting[2].replace(/^0+/, "");
+      }
       if (setting[1] === "source") current.links = Array.from(line.matchAll(/\]\(([^)]+)\)/g), m => m[1]);
-      if (setting[1] !== "kicker") continue;
+      if (setting[1] !== "kicker" || !setting[2]) continue;
     } else header = false;
     if (line === "+++" || line === "===") continue;
     if (line.startsWith("![")) { ++current.images; continue; }
-    const prefix = line.match(/^(?:kicker:|#{1,2})\s+/)?.[0] || "";
+    const prefix = line.match(/^(?:kicker\s*:|#{1,2})\s+/)?.[0] || "";
     const value = line.slice(prefix.length);
     current.items.push({ index: i, value, offset: parts[i].indexOf(line) + prefix.length,
-      kind: prefix ? prefix.trim() : "text" });
+      kind: prefix ? prefix.replace(/\s/g, "") : "text" });
   }
-  if (/^---(?:\r?\n|\r)/.test(text.trimStart())) sections.shift();
+  if (settings) throw new Error("Close the settings in slides.md with a line containing ---.");
+  if (comment) throw new Error("Unclosed comment in slides.md at line " + comment + ".");
   const slots = new Map(sections.map(section => [section.slot, section]));
-  const mismatch = "This file doesn't match the presentation. Choose the matching slides.md or use the local preview.";
-  if (slots.size !== pages.length || sections.length !== pages.length) throw new Error(mismatch);
-  const rows = pages.map(page => {
+  const mismatch = reason => new Error(reason + " Choose the matching slides.md or use the local preview.");
+  if (sections.length !== pages.length) {
+    const count = n => n + (n === 1 ? " slide" : " slides");
+    throw mismatch("This file has " + count(sections.length) + ". The presentation has " + count(pages.length) + ".");
+  }
+  if (slots.size !== sections.length || slots.has(undefined)) throw mismatch("Each slide needs a unique slot.");
+  const rows = pages.map((page, index) => {
     const section = slots.get(page.slot);
-    if (!section || section.images !== page.images || JSON.stringify(section.links) !== JSON.stringify(page.links) ||
-        section.items.length !== page.items.length || section.items.some((item, i) => item.kind !== page.items[i].kind)) {
-      throw new Error(mismatch);
+    const where = "Slide " + (index + 1) + " (slot " + page.slot + ") ";
+    if (!section) throw mismatch(where + "is missing.");
+    if (section.images !== page.images) throw mismatch(where + "has a different figure count.");
+    if (JSON.stringify(section.links) !== JSON.stringify(page.links)) throw mismatch(where + "has different sources.");
+    if (section.items.length !== page.items.length || section.items.some((item, i) => item.kind !== page.items[i].kind)) {
+      throw mismatch(where + "has a different text layout.");
     }
     return section.items;
   });
@@ -100,7 +129,7 @@ function reviseReading(text, pages, index, values) {
   row.forEach(({ index, value, offset }, i) => {
     const next = values[i].trim();
     if (next === value) return;
-    if (!next || /[\r\n]|^(?:---$|\+\+\+$|===$|notes?:|!\[|#|[|>{]|=>|⇒|[-*]\s|\d+[.)]\s|<!--)/i.test(next) ||
+    if (!next || /[\r\n]|^(?:---$|\+\+\+$|===$|notes?:|!\[|#|[|<>{]|=>|⇒|[-*^]\s|\d+[.)]\s)/i.test(next) ||
         /\]\s*[({]|<br\s*\/?>/i.test(next.replace(readingMark, "$1$2"))) {
       throw new Error("Use one line per field. For layout or Markdown changes, open the local preview.");
     }
@@ -185,16 +214,32 @@ function createSlideEditor({ slides, viewer, lockButton, slideNumber, id }) {
   const supported = typeof window.showOpenFilePicker === "function";
   const published = pages.map(page => page.items);
   let displayed = published;
-  let handle, index, snapshot, timer;
+  let handle, index, focusIndex, snapshot, timer;
+  let chooseAnother = false;
+  let revision = 0;
+  function notify(message) {
+    clearTimeout(timer);
+    status.textContent = message;
+    timer = setTimeout(() => { status.textContent = ""; }, 3600);
+  }
   function display(rows) {
+    let changed = false;
+    let drafts = 0;
     rows.forEach((row, i) => {
       const values = row.map(item => item.value);
+      if (values.some((value, j) => value !== published[i][j].value)) drafts++;
       if (values.some((value, j) => value !== displayed[i][j].value)) {
+        changed = true;
         viewer.contentWindow.postMessage({ type: "bixing-slide:edit", number: i + 1, selector,
           values: values.map(readingRuns) }, "*");
       }
     });
+    edit.toggleAttribute("data-draft", drafts > 0);
+    edit.title = "Edit slide (E) or double-click text" +
+      (drafts ? " · Local text differs on " + drafts + (drafts === 1 ? " slide" : " slides") : "");
+    edit.setAttribute("aria-label", edit.title);
     displayed = rows;
+    return changed;
   }
   async function read(file) {
     if (file.name !== "slides.md") throw new Error("Choose the slides.md for this presentation.");
@@ -202,21 +247,46 @@ function createSlideEditor({ slides, viewer, lockButton, slideNumber, id }) {
     if (blob.size > 2 * 1024 * 1024) throw new Error("Choose the Markdown source for this reading.");
     const text = new TextDecoder("utf-8", { fatal: true }).decode(await blob.arrayBuffer());
     if (new TextEncoder().encode(text).length !== blob.size) throw new Error("Use the local preview for this file encoding.");
-    const { rows } = readingFields(text, pages);
-    display(rows);
-    return text;
+    return { text, rows: readingFields(text, pages).rows };
   }
+  // On return from an external editor, refresh text without prompting for
+  // access. A dialog or a disconnect always takes precedence over a late read.
+  async function syncFile() {
+    if (!handle || dialog.open || document.hidden) return;
+    const file = handle;
+    const request = ++revision;
+    try {
+      if (await file.queryPermission() !== "granted") {
+        if (request === revision && display(published)) notify("Showing published slides. Reconnect slides.md to edit.");
+        return;
+      }
+      const { rows } = await read(file);
+      if (request === revision && display(rows)) notify("Showing local text from slides.md");
+    } catch {
+      if (request !== revision) return;
+      display(published);
+      notify("Showing the published slides. Open Edit to check slides.md.");
+    }
+  }
+  window.addEventListener("focus", syncFile);
+  document.addEventListener("visibilitychange", syncFile);
   async function restore() {
     edit.hidden = false;
     if (!supported) return;
+    viewer.contentWindow.postMessage({ type: "bixing-slide:edit-ready", selector }, "*");
     edit.disabled = true;
     try {
-      handle = await readingHandle(id);
-      if (handle && await handle.queryPermission() === "granted") await read(handle);
+      const request = ++revision;
+      const stored = await readingHandle(id);
+      if (request !== revision) return;
+      handle = stored;
+      await syncFile();
     } catch { /* Let the presenter reconnect from the pencil. */ }
     finally { edit.disabled = false; }
   }
   async function disconnect() {
+    ++revision;
+    chooseAnother = false;
     handle = null;
     snapshot = null;
     display(published);
@@ -233,9 +303,10 @@ function createSlideEditor({ slides, viewer, lockButton, slideNumber, id }) {
     unlink.hidden = !handle;
     save.hidden = !ready;
     connect.hidden = ready || !supported;
-    connect.textContent = handle ? "Reconnect" : "Choose file";
-    help.textContent = ready ? "Save writes to slides.md on this device. It won’t publish your changes." :
+    connect.textContent = chooseAnother ? "Choose another file" : handle ? "Reconnect" : "Choose file";
+    help.textContent = ready ? "Save updates slides.md on this device. The shared presentation stays unchanged." :
       !supported ? "To edit the source, open this page in desktop Chrome or use the local preview." :
+      chooseAnother ? "Select slides.md from the folder for this version of the talk." :
       handle ? "Reconnect this presentation’s slides.md to edit the file." :
       "Choose this presentation’s slides.md. Your changes will be saved directly to that file.";
     if (!ready) return;
@@ -244,29 +315,49 @@ function createSlideEditor({ slides, viewer, lockButton, slideNumber, id }) {
       const field = document.createElement(item.body ? "textarea" : "input");
       if (item.body) field.rows = 3;
       field.value = displayed[index][i].value;
-      field.autofocus = item.label === "Title";
+      field.autofocus = focusIndex == null ? item.label === "Title" : i === focusIndex;
+      field.title = "slides.md · line " + (displayed[index][i].index / 2 + 1);
       label.append(item.label, field);
       fields.append(label);
     });
   }
   async function open(choose) {
+    ++revision;
+    edit.disabled = true;
     error.textContent = "";
     snapshot = null;
     busy(true);
     try {
-      if (choose && !handle) {
-        const [picked] = await window.showOpenFilePicker({ id: "reading", multiple: false,
+      let file = handle;
+      if (choose && (!file || chooseAnother)) {
+        [file] = await window.showOpenFilePicker({ id: "reading", multiple: false,
           types: [{ description: "Reading source", accept: { "text/markdown": [".md"] } }] });
-        snapshot = await read(picked);
-        handle = picked;
+      } else {
+        chooseAnother = false;
+        if (!file) return;
+        const permission = choose ? await file.requestPermission({ mode: "read" }) : await file.queryPermission();
+        if (permission !== "granted") {
+          if (choose) throw new Error("Allow file access to reconnect.");
+          return;
+        }
+      }
+      const { text, rows } = await read(file);
+      display(rows);
+      snapshot = text;
+      chooseAnother = false;
+      if (file !== handle) {
+        handle = file;
         await readingHandle(id, handle).catch(() => {});
-      } else if (handle && (choose ? await handle.requestPermission({ mode: "readwrite" }) :
-          await handle.queryPermission()) === "granted") {
-        snapshot = await read(handle);
       }
     } catch (err) {
-      if (err.name !== "AbortError") error.textContent = err.message;
+      if (err.name !== "AbortError") {
+        chooseAnother = true;
+        error.textContent = err.name === "NotFoundError" ?
+          "The connected file moved or was removed. Choose slides.md in the current folder." : err.message;
+        display(published);
+      }
     } finally {
+      edit.disabled = false;
       showFields();
       busy(false);
       if (!dialog.open) dialog.showModal();
@@ -282,12 +373,22 @@ function createSlideEditor({ slides, viewer, lockButton, slideNumber, id }) {
     error.textContent = activeField && formatReadingSelection(activeField, style)
       ? "" : "Select a phrase or click inside an existing highlight.";
   };
-  edit.onclick = () => {
-    index = slideNumber() - 1;
-    if (!pages[index] || dialog.open) return;
+  function beginEdit(field) {
+    const current = slideNumber() - 1;
+    if (edit.disabled || edit.hidden || !pages[current] || document.querySelector("dialog[open]")) return;
+    if (field !== undefined && (!Number.isSafeInteger(field) || !pages[current].items[field])) return;
+    index = current;
+    focusIndex = field;
     document.getElementById("edit-title").textContent = "Edit · Slide " + (index + 1);
     open(false);
-  };
+  }
+  edit.onclick = () => beginEdit();
+  document.addEventListener("keydown", event => {
+    if (!supported || event.defaultPrevented || event.isComposing || event.repeat ||
+        event.metaKey || event.ctrlKey || event.altKey || event.key.toLowerCase() !== "e" ||
+        event.target.isContentEditable || event.target.closest("input, textarea, select")) return;
+    beginEdit();
+  });
   connect.onclick = () => open(true);
   unlink.onclick = async () => { await disconnect(); dialog.close(); };
   cancel.onclick = () => dialog.close();
@@ -309,14 +410,12 @@ function createSlideEditor({ slides, viewer, lockButton, slideNumber, id }) {
       if (updated !== snapshot) {
         await saveReadingFile(handle, snapshot, updated);
         display(readingFields(updated, pages).rows);
-        clearTimeout(timer);
-        status.textContent = "Slide " + (index + 1) + " saved to slides.md";
-        timer = setTimeout(() => { status.textContent = ""; }, 2400);
+        notify("Slide " + (index + 1) + " saved to slides.md");
       }
       dialog.close();
     } catch (err) {
       error.textContent = err.message;
     } finally { busy(false); }
   };
-  return { restore, disconnect };
+  return { restore, disconnect, beginEdit };
 }
