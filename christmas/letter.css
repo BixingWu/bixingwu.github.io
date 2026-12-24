@@ -1,0 +1,68 @@
+/* 信纸。纸面取自礼盒的绒布，针脚照着缎带。 */
+dialog{border:0;padding:0;color:var(--ink);background:none;outline:0}
+.paper{border:0 solid;border-image:var(--art-paper) 186 fill/74px/18px round}
+
+#letter{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;overflow:hidden;touch-action:manipulation}
+#letter::backdrop{background:none}
+.paper{
+  --wide:min(100vw - 36px,clamp(520px,250px + 27vw,700px));position:absolute;left:50%;width:var(--wide);margin-left:calc(var(--wide)/-2);
+  min-height:206px;max-height:min(56vh,430px);max-height:min(56dvh,430px);display:flex;flex-direction:column;visibility:hidden;transform-origin:50% 0;
+}
+[data-phase="read"] .paper{visibility:visible;animation:unroll .95s var(--spring) both}
+#letter:not([open]){pointer-events:none}
+#letter:not([open])[data-phase="read"] .paper{animation:rollup .22s ease-in both}
+@keyframes rollup{to{transform:translateY(-10px) scale(.72,.08);opacity:0}}
+@keyframes unroll{from{transform:perspective(900px) rotateX(-82deg) scaleY(.2);opacity:0}30%{opacity:1}to{transform:none;opacity:1}}
+.paw{position:absolute;z-index:2;top:-25px;left:calc(50% - 132px);width:46px;height:57px;background:var(--art-paw) center/contain no-repeat;transform:rotate(7deg)}
+.paw.right{left:auto;right:calc(50% - 132px);transform:rotate(-7deg) scaleX(-1)}
+[data-phase="read"] .paw{animation:grip .6s .05s var(--spring) both}
+@keyframes grip{from{translate:0 26px;scale:.5;opacity:0}40%{opacity:1}}
+.close{position:absolute;z-index:3;top:-14px;right:-12px}
+.paper .close{color:var(--rose)}
+[data-phase="read"] .close{animation:pop .7s .5s var(--spring) both}
+@keyframes pop{from{transform:scale(0)}}
+.ink{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;overflow:auto;overscroll-behavior:contain;--room:84px;margin:26px 24px 24px;padding:12px 18px;border-radius:20px;text-align:center;scrollbar-width:thin;scrollbar-color:var(--blush) transparent}
+.ink::before,.ink::after{content:""}.ink::before{margin-top:auto}.ink::after{margin-bottom:auto}
+#salutation{font-size:clamp(1.42rem,4.6vmin,2.1rem);line-height:1.45;letter-spacing:.1em;color:var(--rose);font-weight:600}
+/* 默认祝福的第一句有 14 个字，窄屏上把字稍微收一点，正好排成一行。 */
+#message{margin-top:.62em;font-size:min(clamp(1.14rem,3.6vmin,1.66rem),calc((var(--wide) - var(--room))/13.8));line-height:1.95;letter-spacing:.06em;overflow-wrap:anywhere;white-space:pre-line;max-width:25em}
+#signature{align-self:flex-end;margin-top:.9em;padding-right:.4em;font-size:1.06rem;letter-spacing:.08em;color:var(--soft)}
+.paper::before,.paper::after{content:"";position:absolute;pointer-events:none;background:center/contain no-repeat}
+.paper::before{left:-30px;bottom:-25px;width:96px;height:72px;background-image:var(--art-bow);transform:rotate(-13deg)}
+.paper::after{right:26px;bottom:-16px;width:42px;height:42px;background-image:var(--art-star);transform:rotate(13deg)}
+[data-phase="read"] .paper::before{animation:pin .8s .55s var(--spring) both}
+[data-phase="read"] .paper::after{animation:pin .8s .7s var(--spring) both}
+@keyframes pin{from{transform:scale(0) rotate(80deg)}}
+/* 说个不停时冒出来的小气泡，在信纸后面 */
+.chatter{position:absolute;inset:0;pointer-events:none;transition:opacity .2s}
+#letter:not([open]) .chatter{opacity:0}
+.chat{position:absolute;left:0;top:0;animation:chat 1.75s both}
+@keyframes chat{
+  0%{transform:translate(calc(var(--x) + var(--fx)),calc(var(--y) + var(--fy))) rotate(0deg) scale(0);animation-timing-function:cubic-bezier(.3,1.5,.5,1)}
+  26%{transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(1);opacity:1;animation-timing-function:ease-in}
+  74%{transform:translate(var(--x),calc(var(--y) - 5px)) rotate(var(--r)) scale(1);opacity:1;animation-timing-function:ease-in}
+  100%{transform:translate(var(--x),calc(var(--y) - 24px)) rotate(var(--r)) scale(.55);opacity:0}
+}
+.chat .talk{will-change:auto}
+.ink span{display:inline-block}
+.ink .phrase{max-width:100%}.ink .run{display:inline}
+[data-phase="read"] .ink span span{animation:ink .62s var(--spring) backwards}
+/* 开场前的彩排：信纸在夜空后面照常画几帧，动画都从半当中开始。夜空留一丝丝透明，浏览器才不会因为它被挡住就跳过不画。 */
+.rehearse #letter{z-index:-1;transition:none}.rehearse #letter *,.rehearse #letter *::before,.rehearse #letter *::after{animation-delay:-.2s!important}.rehearse .chat+.chat{animation-delay:-1.45s!important}
+.rehearse #world{opacity:.999;will-change:opacity}
+.ink .later{display:inline}.ink .later span{animation:none!important}.ink .later>span{opacity:0}
+@keyframes ink{from{opacity:0;transform:translateY(.55em) scale(.7)}}
+#letter.hurry .ink span span{animation-delay:0s!important}
+
+/* 横屏手机：小兔在左，信纸在右 */
+#letter.side .paper{--wide:min(58vw,520px);left:auto;right:calc(26px + env(safe-area-inset-right,0px));margin:0;max-height:calc(100dvh - 40px);min-height:176px;transform-origin:0 50%}
+#letter.side .paw{display:none}
+
+/* 收起时等信纸卷好再消失 */
+@supports (transition-behavior:allow-discrete){#letter{transition:display .22s allow-discrete,overlay .22s allow-discrete}}
+
+@keyframes hello{from{opacity:0;transform:translateX(-50%) translateY(26px) scale(.88,.8)}}
+#toast{position:fixed;z-index:9;left:50%;bottom:calc(30px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 40px);padding:.72rem 1.3rem;border-radius:26px;background:var(--cream);color:var(--ink);font-size:.95rem;font-weight:600;box-shadow:0 8px 26px rgba(17,24,66,.36);animation:hello .5s var(--spring) both}
+noscript{position:fixed;inset:0;display:grid;place-content:center;padding:2rem;color:#fff;text-align:center}
+@media (max-width:600px){.close{right:-5px;top:-13px}}
+@media (max-width:420px){.ink{--room:64px;margin:26px 18px 24px;padding:12px 14px}.paw{left:calc(50% - 112px)}.paw.right{right:calc(50% - 112px)}}

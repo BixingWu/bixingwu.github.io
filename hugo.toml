@@ -31,3 +31,7 @@ target = "static/CNAME"
 [[module.mounts]]
 source = ".nojekyll"
 target = "static/.nojekyll"
+
+[[module.mounts]]
+source = "christmas"
+target = "static/christmas"
