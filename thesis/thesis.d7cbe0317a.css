@@ -1,0 +1,263 @@
+/*!
+Copyright (c) 2012, Vicente Lamonaca (produccion.taller@gmail.com www.tipografia-montevideo.info www.tipotype.com)
+Copyright 2020 The Open Sans Project Authors (https://github.com/googlefonts/opensans)
+Copyright (c) 2011-2015 by tyPoland Lukasz Dziedzic (http://www.typoland.com/) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL).
+
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+
+PREAMBLE The goals of the Open Font License (OFL) are to stimulate
+worldwide development of collaborative font projects, to support the font
+creation efforts of academic and linguistic communities, and to provide
+a free and open framework in which fonts may be shared and improved in
+partnership with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves.
+The fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works.  The fonts and derivatives,
+however, cannot be released under any other type of license.  The
+requirement for fonts to remain under this license does not apply to
+any document created using the fonts or their derivatives.
+
+
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such.
+This may include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components
+as distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting ? in part or in whole ?
+any of the components of the Original Version, by changing formats or
+by porting the Font Software to a new environment.
+
+"Author" refers to any designer, engineer, programmer, technical writer
+or other person who contributed to the Font Software.
+
+
+PERMISSION & CONDITIONS
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,in
+   Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+   redistributed and/or sold with any software, provided that each copy
+   contains the above copyright notice and this license. These can be
+   included either as stand-alone text files, human-readable headers or
+   in the appropriate machine-readable metadata fields within text or
+   binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+   Name(s) unless explicit written permission is granted by the
+   corresponding Copyright Holder. This restriction only applies to the
+   primary font name as presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+   Software shall not be used to promote, endorse or advertise any
+   Modified Version, except to acknowledge the contribution(s) of the
+   Copyright Holder(s) and the Author(s) or with their explicit written
+   permission.
+
+5) The Font Software, modified or unmodified, in part or in whole, must
+   be distributed entirely under this license, and must not be distributed
+   under any other license. The requirement for fonts to remain under
+   this license does not apply to any document created using the Font
+   Software.
+
+
+
+TERMINATION
+This license becomes null and void if any of the above conditions are not met.
+
+
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT.  IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER
+DEALINGS IN THE FONT SOFTWARE.
+*/
+@font-face {
+  font-family: 'Economica';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/economica-400.524e6538ad.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Open Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/open-sans-400.39d0d51fb8.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Open Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/open-sans-700.9a2b758093.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Open Sans';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/open-sans-400-italic.0eca670005.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Open Sans';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/open-sans-700-italic.b5790cfa3d.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Lato';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/lato-400.724eecf4ac.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Lato';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/lato-700.1c14a6bb11.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Lato';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/lato-400-italic.b0e6d70e14.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Lato';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/lato-700-italic.b0beb9b066.woff2) format('woff2');
+}
+* { box-sizing:border-box }
+html,body { margin:0; background:white; color:#111; font-family:Lato,'Open Sans',sans-serif }
+body { display:grid; min-height:100vh; min-height:100dvh; place-items:center;
+  touch-action:pan-y pinch-zoom; -webkit-tap-highlight-color:transparent; overscroll-behavior-x:none }
+/* Keep the 16:9 slide within the projection area, including the footer. */
+main { width:min(100vw,calc(94vh * 16 / 9)); width:min(100vw,calc(94dvh * 16 / 9));
+  aspect-ratio:16 / 9; position:relative; container-type:inline-size }
+section { position:absolute; inset:0; background:white }
+[hidden] { display:none !important }
+h1,h2 { margin:0; font-weight:400 }
+.item { position:absolute; margin:0 }
+.line { position:relative; font-size:var(--fs); line-height:1.22; text-wrap:pretty }
+.lato { font-family:'Lato','Open Sans',sans-serif }
+.open { font-family:'Open Sans',sans-serif }
+.economica { font-family:Economica,'Open Sans',sans-serif }
+.bold { font-weight:700 }
+.italic { font-style:italic }
+.line.open { line-height:1.26 }
+.title .line,.brand .line { white-space:nowrap }
+.title .line.open,.brand .line.open { line-height:1.28 }
+.section .line { line-height:1.28 }
+.s1 .title .line.open { line-height:1.16 }
+.s1 .presenter .line.open { line-height:1.25 }
+.bullet { padding-left:1.45em }
+.bullet::before { content:"–"; color:#171717; position:absolute; left:.33em; top:0 }
+.rule { border-top:max(.75px,.095cqw) solid #b7b7b7 }
+img,video { display:block; width:100%; height:100%; object-fit:contain; border:0; background:white }
+video { cursor:pointer; object-position:center center }
+.figure img { cursor:zoom-in }
+.figure.enlarged { position:fixed; inset:0 !important; width:100vw !important;
+  height:100dvh !important; background:white; padding:2.3vmin; z-index:10 }
+.figure.enlarged img { cursor:zoom-out }
+canvas { display:block; height:auto }
+#probe-field { width:68.33%; cursor:crosshair; touch-action:none; outline:none }
+#probe-field:focus-visible { outline:2px solid #345da7; outline-offset:2px }
+#probe-flat,#probe-dense { position:absolute; width:27.211%; right:0; top:0 }
+#probe-dense { top:51.6224% }
+.comparison { font-variant-numeric:tabular-nums }
+table { border-collapse:collapse; width:100%; table-layout:fixed;
+  border-block:max(1px,.145cqw) solid #393939 }
+td,th { padding:0 1.04cqw 0 .94cqw; font-weight:400; vertical-align:middle }
+th .line,td .line { line-height:1.19 }
+thead { border-bottom:max(.75px,.105cqw) solid #777 }
+tbody tr+tr { border-top:max(.6px,.07cqw) solid #d4d4d4 }
+@media screen and (max-aspect-ratio: 1/1) {
+  body { display:block }
+  main { width:100%; aspect-ratio:auto }
+  section { --gap:clamp(12px,3.8vw,26px); --body:clamp(16px,4.25vw,25px);
+    position:static; display:flex; flex-direction:column; min-height:100svh;
+    padding:max(env(safe-area-inset-top),5vw) 5.2vw max(env(safe-area-inset-bottom),4vw) }
+  section .item { position:static; width:100% !important; height:auto !important }
+  .line { font-size:var(--body); line-height:1.35 }
+  .title .line { font-size:clamp(24px,6.4vw,42px); white-space:normal; text-wrap:balance }
+  .title .line.open { line-height:1.22; padding-bottom:.1em }
+  .section .line { font-size:clamp(21px,5.5vw,32px); margin-bottom:1.2vw }
+  .subhead .line { font-size:clamp(18px,4.8vw,30px) }
+  .content { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start;
+    padding:calc(1.35 * var(--gap)) 0; gap:var(--gap) }
+  .content > * { grid-column:1/-1 }
+  .subhead + .copy { margin-top:calc(-.6 * var(--gap)) }
+  .s7 .probe { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap) }
+  .s7 #probe-field { width:100%; grid-column:1/-1 }
+  .s7 #probe-dense,.s7 #probe-flat { position:static; width:100% }
+  .s7 .content .subhead { grid-column:span 1; margin:0 }
+  .s7 .content .subhead .line { font-size:calc(.9 * var(--body)) }
+  .s8 .content .item:nth-child(n+2):nth-child(-n+5) { grid-column:span 1 }
+  .s10 .content .n1 { order:1 }
+  .s10 .content .n3 { order:2 }
+  .s10 .content .n5 { order:3 }
+  .s10 .content .n2 { order:4 }
+  .s10 .content .n4 { order:5 }
+  .s10 .content .n6 { order:6 }
+  .s1 { justify-content:center; gap:var(--gap) }
+  .s14 .eye { width:30% !important; margin:auto auto 5vw }
+  .s14 .title { margin:0 auto auto }
+  .s14 .title .line.open { font-size:9.5vw }
+  .s14 footer { margin-top:0 }
+  .s1 .university { width:46% !important; margin-bottom:2vw }
+  .s1 .title .line:first-child { font-size:5.5vw }
+  .s1 .title .line.open { font-size:9.5vw }
+  .s1 .eye { width:51% !important; margin:4vw auto }
+  .s1 .topic .line { font-size:5vw }
+  .s1 .presenter .line:first-child { font-size:5.5vw }
+  .s1 .copy .line { font-size:clamp(14px,3.75vw,23px) }
+  .comparison tr { height:auto !important }
+  .comparison td,.comparison th { padding:1.8vw 1vw }
+  .comparison .line { font-size:clamp(13px,3.4vw,22px); line-height:1.26 }
+  .s4 col:nth-child(1) { width:23% !important }
+  .s4 col:nth-child(2) { width:35% !important }
+  .s4 col:nth-child(3) { width:42% !important }
+  .bullet+.bullet { margin-top:.6em }
+  footer { display:flex; align-items:center; justify-content:space-between;
+    margin-top:auto; padding-top:2.4vw; border-top:1px solid #bbb }
+  footer .brand .line { font-size:clamp(14px,3.7vw,23px) }
+  footer .rule { display:none }
+  footer .university { width:25% !important }
+}
+@page { size: 13.333333in 7.5in; margin:0 }
+@media print {
+  html,body,main { width:100%; display:block; aspect-ratio:auto }
+  section,section[hidden] { position:relative; display:block !important; width:100%; aspect-ratio:16/9;
+    break-after:page; break-inside:avoid; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+  section:last-child { break-after:auto }
+}

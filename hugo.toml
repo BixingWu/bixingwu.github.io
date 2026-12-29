@@ -35,3 +35,7 @@ target = "static/.nojekyll"
 [[module.mounts]]
 source = "christmas"
 target = "static/christmas"
+
+[[module.mounts]]
+source = "thesis"
+target = "static/thesis"
