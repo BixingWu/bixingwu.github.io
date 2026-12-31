@@ -801,7 +801,7 @@ vec3 curtain(vec2 p){vec3 c=vec3(0.);for(int i=0;i<3;i++){float f=float(i),x=p.x
 vec3 milky(vec2 q,vec2 sp){vec2 m=q/view.y-vec2(view.x/view.y*.5,.30),a=vec2(m.x*.80+m.y*.60,m.y*.80-m.x*.60);float w=soft(a*vec2(3.1,7.)+3.)*.5+soft(a*vec2(7.3,15.)+9.)*.3+soft(a*vec2(17.,31.))*.2,d=a.y+(soft(a*2.3+5.)-.5)*.13,b=exp(-d*d*42.),lane=smoothstep(.40,.66,soft(a*vec2(4.7,13.)+17.)*.6+w*.5)*exp(-d*d*210.);
   vec3 c=mix(vec3(.62,.34,.86),vec3(.50,.66,1.),smoothstep(.02,.12,abs(d)*(.6+w)))*b*(.12+.62*w*w)+vec3(1.,.70,.66)*exp(-d*d*150.)*w*w*.34;c*=1.-.62*lane;return c*.62+vec3(.90,.94,1.)*sky(sp+vec2(5.,9.),8.,51.,.66)*b*.62;}
 void main(){
-  vec2 q=vec2(uv.x,1.-uv.y)*view,s0=q,c0=vec2(.5,.52)*view;q=c0+(q-c0)/zoom;float hy=horizon*view.y,down=smoothstep(hy,view.y,q.y),side=smoothstep(.24,.0,min(q.x,view.x-q.x)/view.x)*step(view.y,view.x),near=max(down,side*.75);q+=par*(.10+.90*near)*vec2(1.,.35);
+  vec2 q=vec2(uv.x,1.-uv.y)*view,s0=q,c0=vec2(.5,.52)*view;q=c0+(q-c0)/zoom;float hy=horizon*view.y,down=smoothstep(hy,view.y,q.y),side=(1.-smoothstep(.0,.24,min(q.x,view.x-q.x)/view.x))*step(view.y,view.x),near=max(down,side*.75);q+=par*(.10+.90*near)*vec2(1.,.35);
   vec2 at=q/view;vec3 c;if(blur>.01){float b=blur*4.2;vec2 e=vec2(blur*9.)/view;c=textureLod(nightT,at,b).rgb*.4;for(int i=0;i<4;i++)c+=textureLod(nightT,at+(vec2(i&1,i>>1)*2.-1.)*e,b).rgb*.15;}else c=texture(nightT,at).rgb;
   float lum=dot(c,vec3(.3,.55,.15)),up=1.-smoothstep(horizon-.21,horizon-.045,at.y),land=1.-up;
   // 窗户和小彩灯的火苗轻轻地晃。只乘不加，窗格和灯芯的样子才留得住，加上去会糊成一团白
@@ -1218,8 +1218,8 @@ const Sheet = (() => {
   /* 窗光很柔，在网格的每个点上算一次就够，不用每个像素都算。 */
   const LIT = `layout(location=0) in vec4 a;layout(location=1) in vec3 b;layout(location=2) in vec3 n;uniform mat4 VP;uniform vec2 page;uniform float time,sunny;out vec2 uv;out vec3 pos,nor;out float rip,day;
 /* 窗边的光：斜斜地落在纸上，隔着几格窗，外头的枝叶轻轻晃。只差几分明暗，纸还是干净的。 */
-float pane(vec2 p){vec2 q=(p-page*vec2(.52,.58))/min(page.x,page.y);q=vec2(q.x*.92+q.y*.36,q.y*.94-q.x*.22);float b=.034+.040*clamp(q.y+.7,0.,1.4),f=smoothstep(b,-b,abs(q.x)-.43)*smoothstep(b,-b,abs(q.y)-.86)*smoothstep(-b,b,abs(q.x)-.020)*smoothstep(-b,b,abs(abs(q.y)-.29)-.020),l=0.;
-  for(int i=0;i<9;i++){float k=float(i),s=mod(k,2.)*2.-1.,w=.020*sin(time*.8+k*.5)+.012*sin(time*1.7+k);vec2 c=vec2(.50-.092*k,-.74+.052*k+.0060*k*k+w),d=q-c;float a=.62+s*.78+w*3.-.05*k,n=cos(a),m=sin(a);d=vec2(d.x*n+d.y*m,d.y*n-d.x*m)-vec2(-.085,0.);l=max(l,smoothstep(1.35,.45,length(d/vec2(.115,.038))));}return f*(1.-.80*l);}
+float pane(vec2 p){vec2 q=(p-page*vec2(.52,.58))/min(page.x,page.y);q=vec2(q.x*.92+q.y*.36,q.y*.94-q.x*.22);float b=.034+.040*clamp(q.y+.7,0.,1.4),f=(1.-smoothstep(-b,b,abs(q.x)-.43))*(1.-smoothstep(-b,b,abs(q.y)-.86))*smoothstep(-b,b,abs(q.x)-.020)*smoothstep(-b,b,abs(abs(q.y)-.29)-.020),l=0.;
+  for(int i=0;i<9;i++){float k=float(i),s=mod(k,2.)*2.-1.,w=.020*sin(time*.8+k*.5)+.012*sin(time*1.7+k);vec2 c=vec2(.50-.092*k,-.74+.052*k+.0060*k*k+w),d=q-c;float a=.62+s*.78+w*3.-.05*k,n=cos(a),m=sin(a);d=vec2(d.x*n+d.y*m,d.y*n-d.x*m)-vec2(-.085,0.);l=max(l,(1.-smoothstep(.45,1.35,length(d/vec2(.115,.038)))));}return f*(1.-.80*l);}
 void main(){uv=b.xy;pos=a.xyz;nor=n;rip=a.w;day=sunny>0.?pane(b.xy*page):1.;gl_Position=VP*vec4(a.xyz,1.);}`;
   /* 撕开的边不是折线：离裂口多近再加上纸纤维的粗细，决定这一点还在不在。 */
   const CUT = NOISE + Optics.PIT + DUE + `in vec2 uv;in float rip;uniform float open,facet,split,holeTurn;uniform vec4 fold,hole;float torn;
@@ -1247,14 +1247,14 @@ void main(){
   vec2 e=vec2(2.2)/page;float h0=texture(reliefT,uv).r,hx=texture(reliefT,uv+vec2(e.x,0.)).r-texture(reliefT,uv-vec2(e.x,0.)).r,hy=texture(reliefT,uv+vec2(0.,e.y)).r-texture(reliefT,uv-vec2(0.,e.y)).r;
   float k0=dot(ink,vec3(.33)),grain=(k0-dot(textureLod(pageT,uv,2.2).rgb,vec3(.33)));
   vec3 plain=mix(vec3(.985,.958,.925),wash,.13)*(.965+.06*fibre(p*vec2(1.3,.42)));vec3 a=front?ink:plain;
-  if(front)for(int i=0;i<4;i++){vec4 w=paws[i];vec2 d=(p-w.xy)/pad;if(w.w<=0.||dot(d,d)>170.)continue;d/=1.55-.55*w.w;float m=pawprint(d,w.z),e=pawprint(d+vec2(.75,.9),w.z),k=smoothstep(.32,-.32,m)*min(1.,w.w*1.6);a=mix(a,a*vec3(.968,.785,.790)*(1.-.075*smoothstep(-1.1,.5,e)),k);}
+  if(front)for(int i=0;i<4;i++){vec4 w=paws[i];vec2 d=(p-w.xy)/pad;if(w.w<=0.||dot(d,d)>170.)continue;d/=1.55-.55*w.w;float m=pawprint(d,w.z),e=pawprint(d+vec2(.75,.9),w.z),k=(1.-smoothstep(-.32,.32,m))*min(1.,w.w*1.6);a=mix(a,a*vec3(.968,.785,.790)*(1.-.075*smoothstep(-1.1,.5,e)),k);}
   float core=max(smoothstep(.40,.56,torn),smoothstep(.10,.36,well));a=mix(a,vec3(1.,.985,.962)*(.86+.16*fibre(p*3.1)),core*.94);
   // 主光、纸角投下的影子、阴面偏一点粉。影子都收着，折痕再深也不发黑
   float nl=dot(n,sun),l=abs(facet)>.01?max(0.,nl):(.5+.5*nl)*(.5+.5*nl),k=(.53+.61*l)/(.53+.61*sun.z);k=k>1.?1.+.10*(1.-exp(-(k-1.)*6.)):k;float lf=leaf?1.:front?0.:shady,sh=facet>.01&&shadeOn>.5?drape(pos+n*2.)*(1.-lf):0.;k*=1.-.34*sh;k=k<1.?1.-(1.-k)*.80:k;k=k<.86?.86-(.86-k)*.55:k;k*=1.+grain*.35*(1.-core);if(!front)k*=.965;
   // 背面：平的地方素白，弯过去的地方有一道柔光，越斜越粉，最边上被后面的光照亮。怎么背光都不发灰
   if(!front)k=mix(mix(.91,1.,smoothstep(.04,.78,face))*(1.-(1.-k)*mix(.44,.12,shady)),mix(.84,1.,smoothstep(.04,.78,face))*(1.+grain*.30),lf);
   vec3 c=a*k*mix(vec3(.93,.81,.89),vec3(1.),smoothstep(.58,1.,k));float dyed=front?smoothstep(.12,.36,max(a.r,max(a.g,a.b))-min(a.r,min(a.g,a.b))):0.;c=mix(vec3(dot(c,vec3(.30,.59,.11))),c,1.+1.5*(1.-min(k,1.))*dyed);if(front)c*=mix(vec3(1.),mix(vec3(1.05,.76,.84),vec3(1.),smoothstep(.70,1.,k)),smoothstep(.03,.15,h0));c+=pow(max(0.,dot(n,normalize(sun+vec3(0.,0.,1.)))),36.)*.05*(1.-n.z)*8.*mix(vec3(1.),a*vec3(.62,.30,.34),dyed);   // 有颜色的地方起皱，暗下去也还是那个颜色，不蒙一层灰
-  if(!front){c=a*vec3(1.015,1.01,1.02)*k*mix(vec3(.985,.875,.955),vec3(1.),smoothstep(.10,.86,face));float g1=(face-.70)/.13;c+=vec3(.075,.066,.060)*exp(-g1*g1)*mix(.35,1.,lf)+vec3(.34,.15,.20)*exp(-face*face*20.)*mix(.25,.35+hush*6.,lf)+.05*lf*smoothstep(2.6,.8,min(page.x-p.x,page.y-p.y));}
+  if(!front){c=a*vec3(1.015,1.01,1.02)*k*mix(vec3(.985,.875,.955),vec3(1.),smoothstep(.10,.86,face));float g1=(face-.70)/.13;c+=vec3(.075,.066,.060)*exp(-g1*g1)*mix(.35,1.,lf)+vec3(.34,.15,.20)*exp(-face*face*20.)*mix(.25,.35+hush*6.,lf)+.05*lf*(1.-smoothstep(.8,2.6,min(page.x-p.x,page.y-p.y)));}
   c*=mix(vec3(1.),vec3(.76,.655,.71),firm*sh*.85);
   if(front&&fold.x>0.&&past(p)>-(over.y+over.w*1.5+18.))c*=mix(vec3(1.),vec3(.86,.775,.81),.66*shady*under(p));
   if(front){float s=(p.x+p.y*.42)/page.y-sheen,w=exp(-s*s*90.);c+=ink*w*(.025+step(.2,h0)*.10*clamp(.8-hx*2.2-hy*1.4,0.,2.));}
@@ -1267,7 +1267,7 @@ void main(){
   // 再亮也留得住纸纹，偏暖，不会白成一片
   vec3 top=vec3(1.03,.985,.935),h=max(c-top*.88,0.);c=min(c,top*.88)+top*.12*(1.-exp(-h/(top*.12)*.8));o=vec4(c+glowC*glow.w*smoothstep(.62,.80,torn)*.10,1.);
   // 翘角画在最上面，边缘可以化得很平滑
-  o*=smoothstep(.5+fine,.5-fine,well);
+  o*=(1.-smoothstep(.5-fine,.5+fine,well));
   if(leaf){vec2 m=(page-p)/max(fwidth(p),vec2(1e-4));o*=clamp(min(m.x,m.y),0.,1.)*clamp(fold.y*face*face*.5*dpr,0.,1.);}
 }`;
   const FLAT = CUT + `out vec4 o;void main(){if(cut(.5))discard;o=vec4(1.);}`;
@@ -1391,7 +1391,7 @@ void main(){
       if(!gone){want*=max(0.,1.+pop.x);if(p>=.5&&knit_[f]>0.){float gone_=smoothstep(-.015,.03,M.w-knit_[f]*1.05+.02*q.x);want*=gone_;rate=mix(26.,rate,gone_);}}else{want*=smoothstep(4.,34.,length(H-P)/hub.w);if(size<.05&&p>.99)want=0.;}
       float side=smoothstep(-.10,.10,p-(.36+.28*r.y));vec3 one=mix(clockC[1],clockC[0],smoothstep(-52.,46.,A.y+(q.y-.5)*26.)),two=mix(yearD[int(M.z)],yearC[int(M.z)],smoothstep(-52.,50.,B.y+(q.y-.5)*26.));
       // 整根绒条朝光的一面亮、背光的一面深一点暖一点，再加一点点深浅不一
-      vec4 N=home(id,3);vec2 nn=side>.5?N.zw:N.xy;float li=clamp(dot(vec3(nn,sqrt(max(0.,1.-dot(nn,nn)))),vec3(-.42,.62,.66)),0.,1.);float lit=smoothstep(.02,.84,li),tone=.970+.05*r.z;one*=mix(vec3(.88,.725,.690),vec3(1.015),lit)*tone;two*=mix(vec3(.82,.68,.74),vec3(1.05),lit)*tone;to=mix(mix(C,one,smoothstep(.25,1.,go)),two,side);if(pith){to=mix(C,to*mix(vec3(.96,.86,.86),vec3(1.),side),smoothstep(.70,1.,go));hot=0.;}tint=mix(2.6,7.,go);hot=pith?0.:gone&&p>.8?.55*smoothstep(150.,20.,length(H-P)/hub.w):q.z>.972?max(0.,.06+.24*sin(time*(1.6+3.*r.x)+r.w*40.)):0.;if(!pith)hot+=w*(z.w>.955?.62:0.);to=mix(to,mix(to,dust(u),.62),ws);
+      vec4 N=home(id,3);vec2 nn=side>.5?N.zw:N.xy;float li=clamp(dot(vec3(nn,sqrt(max(0.,1.-dot(nn,nn)))),vec3(-.42,.62,.66)),0.,1.);float lit=smoothstep(.02,.84,li),tone=.970+.05*r.z;one*=mix(vec3(.88,.725,.690),vec3(1.015),lit)*tone;two*=mix(vec3(.82,.68,.74),vec3(1.05),lit)*tone;to=mix(mix(C,one,smoothstep(.25,1.,go)),two,side);if(pith){to=mix(C,to*mix(vec3(.96,.86,.86),vec3(1.),side),smoothstep(.70,1.,go));hot=0.;}tint=mix(2.6,7.,go);hot=pith?0.:gone&&p>.8?.55*(1.-smoothstep(20.,150.,length(H-P)/hub.w)):q.z>.972?max(0.,.06+.24*sin(time*(1.6+3.*r.x)+r.w*40.)):0.;if(!pith)hot+=w*(z.w>.955?.62:0.);to=mix(to,mix(to,dust(u),.62),ws);
       // 一道光从左往右扫过数字
       if(shine>-1.){float x=(H.x-hub.x)/(212.*hub.w)+(H.y-hub.y)/(210.*hub.w)*.3-shine*1.3;hot+=exp(-x*x*46.)*mix(.20,.50,step(.5,p));}
     }else{
@@ -1430,12 +1430,12 @@ void main(){
   vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;
   if(layer>.5&&layer<1.5){
     float d,tail=1.;if(lay.z>.02){vec2 a=vec2(dot(p,lay.xy),dot(p,vec2(-lay.y,lay.x)));float L=lay.z*.5,w=max(1.-L,.04);tail=clamp((a.x+1.)*.5,0.,1.);tail=mix(1.,tail*tail*1.5,smoothstep(.02,.35,lay.z));a.x=max(abs(a.x)-L,0.);d=length(a)/w;}else d=length(p);
-    if(d>1.)discard;float hot=min(fx.x,1.),e=fx.w<7.?1.-d*d:mix(smoothstep(1.,.82,d)*(.78+.30*d*d),exp(-d*d*3.6),hot);vec3 c=col*(skyC*.50+sunC*.50*(1.-fx.z*dim*.8)+dusk*.5*fx.z*dim)+warm*col;c=min(c,mix(col,vec3(1.),.35)*1.1);c=mix(c,col,min(1.,raw*1.55));c=mix(c,fogC,mist);e*=tail;float a=e*fx.y*(1.-hot);
+    if(d>1.)discard;float hot=min(fx.x,1.),e=fx.w<7.?1.-d*d:mix((1.-smoothstep(.82,1.,d))*(.78+.30*d*d),exp(-d*d*3.6),hot);vec3 c=col*(skyC*.50+sunC*.50*(1.-fx.z*dim*.8)+dusk*.5*fx.z*dim)+warm*col;c=min(c,mix(col,vec3(1.),.35)*1.1);c=mix(c,col,min(1.,raw*1.55));c=mix(c,fogC,mist);e*=tail;float a=e*fx.y*(1.-hot);
     vec3 g=mix(col*col,vec3(1.),smoothstep(1.2,2.2,fx.x)*.45)*fx.x*gain*e*fx.y;o=vec4(c*a+g,a);return;}
   vec4 t=texture(pomT,vec3(gl_PointCoord,floor(lay.w*7.999)),-.35);bool soft_=layer>1.5;if(soft_?t.a<.05||t.a>.62:t.a<.50)discard;float al=soft_?smoothstep(.03,.60,t.a):1.;t.rgb/=t.a;vec3 k=t.rgb*t.rgb,b=col*col;
   vec3 c=b*(sunC*k.r*1.16*(1.-fx.z*dim)+mix(landC,skyC,.5+p.y*.5)*k.g*.72*(1.-fx.z*dim*.34)+dusk*k.g*fx.z*dim*.8+warm*(k.g*.55+k.r*.35))+rimC*k.b*(.10+.24*b)*(1.-fx.z*.5);
   // 每颗自己也是圆的：朝光的一面亮，边上和背面暗一点、暖一点。nap：拼成数字以后每颗都收敛一些，看见的是一整条绒。calm：白天冲洗时亮部不收，奶油色的会白成一片，在这里先收住
-  vec3 n=vec3(p,sqrt(max(.05,1.-dot(p,p))));float li=clamp(dot(n,sun)*.62+.42,0.,1.),ro=smoothstep(.05,.80,n.z);c=sqrt(max(c,0.))*mix(mix(vec3(.60,.44,.52),vec3(.95,.88,.88),nap),vec3(1.),ro)*mix(mix(.70,.93,nap),mix(1.14,1.05,nap),li);float m=max(max(c.r,c.g),.01);c*=mix(1.,min(1.,(.68+.30*(1.-exp(-max(m-.68,0.)/.30)))/m),calm);c=mix(c,col*(.93+.14*k.g)*mix(1.,mix(.80,1.,ro),smoothstep(1.,.75,raw)),raw);c=mix(c,fogC,mist);c+=col*fx.x*gain*(1.-.72*calm);o=vec4(c*al,al);
+  vec3 n=vec3(p,sqrt(max(.05,1.-dot(p,p))));float li=clamp(dot(n,sun)*.62+.42,0.,1.),ro=smoothstep(.05,.80,n.z);c=sqrt(max(c,0.))*mix(mix(vec3(.60,.44,.52),vec3(.95,.88,.88),nap),vec3(1.),ro)*mix(mix(.70,.93,nap),mix(1.14,1.05,nap),li);float m=max(max(c.r,c.g),.01);c*=mix(1.,min(1.,(.68+.30*(1.-exp(-max(m-.68,0.)/.30)))/m),calm);c=mix(c,col*(.93+.14*k.g)*mix(1.,mix(.80,1.,ro),(1.-smoothstep(.75,1.,raw))),raw);c=mix(c,fogC,mist);c+=col*fx.x*gain*(1.-.72*calm);o=vec4(c*al,al);
 }`;
   const CAST_V = `layout(location=0) in vec4 iP;layout(location=1) in vec4 iV;layout(location=2) in vec4 iC;uniform mat4 sunVP;uniform float texel;void main(){gl_Position=sunVP*vec4(iP.xyz,1.);gl_PointSize=max(1.,iV.w*texel*2.1);if(iV.w<.05||iC.w<.3||abs(iP.z)>260.)gl_Position=vec4(2.,2.,2.,1.);}`;
 
@@ -1477,7 +1477,7 @@ const Props = (() => {
   /* ---------- 飘雪：有远有近，近处的虚成柔柔的圆 ---------- */
   const SNOW_V = RANDOM + `uniform mat4 VP;uniform vec4 lens;uniform vec2 view,wind;uniform float time,dpr,unit;uniform vec3 glow;out float a;out vec3 c;flat out float hard;
 void main(){uint i=uint(gl_VertexID);vec4 r=random(i,11u),q=random(i,12u);float z=mix(-760.,360.,pow(r.z,1.25)),k=(lens.y-z)/lens.y;vec2 span=view*k*1.12+80.;float x=fract(r.x+.030*sin(time*(.35+.4*q.y)+q.x*6.28)+wind.x*(.3+.7*r.z)),y=fract(r.y+time*(.014+.030*q.x)*(.7+.6*r.z)+wind.y*(.3+.7*r.z));vec3 p=vec3((x-.5)*span.x,(.5-y)*span.y,z);
-  gl_Position=VP*vec4(p,1.);float zc=gl_Position.w,s=(.75+1.55*q.w*q.w)*unit,px=s*lens.x/zc,off=min(5.*unit,max(0.,abs(zc-lens.y)/zc*(lens.z*.6+3.)-.6)),f=px+off;a=clamp(px*px/(f*f)*2.2,.05,1.)*(.50+.40*q.z)*smoothstep(0.,.05,y)*smoothstep(1.,.93,y);hard=smoothstep(3.,.8,off);c=vec3(.93,.95,1.)*(.80+.2*q.z)+glow;gl_PointSize=max(1.6,f*2.*dpr*1.15);}`;
+  gl_Position=VP*vec4(p,1.);float zc=gl_Position.w,s=(.75+1.55*q.w*q.w)*unit,px=s*lens.x/zc,off=min(5.*unit,max(0.,abs(zc-lens.y)/zc*(lens.z*.6+3.)-.6)),f=px+off;a=clamp(px*px/(f*f)*2.2,.05,1.)*(.50+.40*q.z)*smoothstep(0.,.05,y)*(1.-smoothstep(.93,1.,y));hard=(1.-smoothstep(.8,3.,off));c=vec3(.93,.95,1.)*(.80+.2*q.z)+glow;gl_PointSize=max(1.6,f*2.*dpr*1.15);}`;
   const SNOW_F = `in float a;in vec3 c;flat in float hard;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float d=length(p);if(d>1.)discard;float e=mix(exp(-d*d*2.2)*(1.-d*d),exp(-d*d*2.6),hard);o=vec4(c*e*a,e*a);}`;
 
   /* ---------- 火星、绒屑、雪粉：少量会飞的小东西，在这边算好位置再交给显卡 ---------- */
@@ -1486,10 +1486,10 @@ void main(){uint i=uint(gl_VertexID);vec4 r=random(i,11u),q=random(i,12u);float 
   const BIT_F = `in vec4 c;flat in vec4 e;out vec4 o;uniform sampler2DArray pomT;uniform vec3 skyC,sunC,landC;void main(){vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float d=length(p);
   if(e.x<.5){if(d>1.)discard;float g=exp(-d*d*9.)+.30*exp(-d*d*2.4)*(1.-d);o=vec4(c.rgb*g*c.a*1.7,0.);return;}   // 火星
   if(e.x<1.5){float s=sin(e.y),t=cos(e.y);vec2 q=vec2(p.x*t+p.y*s,-p.x*s+p.y*t);vec4 m=texture(pomT,vec3(q.x*.5+.5,.5-q.y*.5,e.z));vec3 k=m.rgb*m.rgb/max(m.a*m.a,.01),b=c.rgb*c.rgb;vec3 l=b*(sunC*k.r*1.16+mix(landC,skyC,.5+p.y*.5)*k.g*.9);o=vec4(sqrt(l),1.)*m.a*c.a;return;}   // 绒屑
-  if(e.x<2.5){vec2 q=abs(p);float g=exp(-q.x*9.-q.y*1.6)+exp(-q.y*9.-q.x*1.6)+exp(-d*d*20.)*1.3;g*=smoothstep(1.,.5,d);o=vec4(c.rgb*g*c.a*1.5,0.);return;}   // 四角的星芒
-  if(e.x<3.5){if(d>1.)discard;float g=smoothstep(1.,.2,d);o=vec4(c.rgb*g*c.a,g*c.a);return;}   // 雪粉
-  if(e.x>4.5){float r=d*(1.+.07*sin(atan(p.y,p.x)*5.+e.y));if(r>1.)discard;float g=smoothstep(1.,.42,r)*c.a;o=vec4(mix(vec3(.76,.81,1.),vec3(1.),clamp(.62+p.y*.75-p.x*.2,0.,1.))*g,g);return;}   // 小兔吹的气：一小团软软的白，底下带点淡蓝
-  float s=sin(e.y),t=cos(e.y);vec2 q=vec2(p.x*t+p.y*s,(-p.x*s+p.y*t)/max(abs(e.z),.22));float w=atan(q.y*1.35,q.x),h=e.w*1.7,r=length(q*vec2(1.,1.35))*(1.+.20*sin(w*2.+h)+.14*sin(w*3.+h*2.3)+.07*sin(w*7.+h*3.1)),g=smoothstep(.74,.46,r);o=vec4(c.rgb*(.92+.08*e.z)*(.95+.05*clamp(q.y*3.,-1.,1.)),1.)*g*c.a;}`; // 纸屑：撕下来的一小片软纸，边是毛的。翻到背面也是浅的，飘过小兔的白毛时不会变成小黑点
+  if(e.x<2.5){vec2 q=abs(p);float g=exp(-q.x*9.-q.y*1.6)+exp(-q.y*9.-q.x*1.6)+exp(-d*d*20.)*1.3;g*=(1.-smoothstep(.5,1.,d));o=vec4(c.rgb*g*c.a*1.5,0.);return;}   // 四角的星芒
+  if(e.x<3.5){if(d>1.)discard;float g=(1.-smoothstep(.2,1.,d));o=vec4(c.rgb*g*c.a,g*c.a);return;}   // 雪粉
+  if(e.x>4.5){float r=d*(1.+.07*sin(atan(p.y,p.x)*5.+e.y));if(r>1.)discard;float g=(1.-smoothstep(.42,1.,r))*c.a;o=vec4(mix(vec3(.76,.81,1.),vec3(1.),clamp(.62+p.y*.75-p.x*.2,0.,1.))*g,g);return;}   // 小兔吹的气：一小团软软的白，底下带点淡蓝
+  float s=sin(e.y),t=cos(e.y);vec2 q=vec2(p.x*t+p.y*s,(-p.x*s+p.y*t)/max(abs(e.z),.22));float w=atan(q.y*1.35,q.x),h=e.w*1.7,r=length(q*vec2(1.,1.35))*(1.+.20*sin(w*2.+h)+.14*sin(w*3.+h*2.3)+.07*sin(w*7.+h*3.1)),g=(1.-smoothstep(.46,.74,r));o=vec4(c.rgb*(.92+.08*e.z)*(.95+.05*clamp(q.y*3.,-1.,1.)),1.)*g*c.a;}`; // 纸屑：撕下来的一小片软纸，边是毛的。翻到背面也是浅的，飘过小兔的白毛时不会变成小黑点
   function add(kind, x, y, z, vx, vy, o = {}) { if (bits.length >= MAX) bits.splice(0, 24); bits.push({ kind, x, y, z, vx, vy, vz: o.vz || 0, age: 0, life: o.life || 1, size: o.size || 3, color: o.color || [1, .8, .5], alpha: o.alpha ?? 1, drag: o.drag ?? 1.2, grav: o.grav ?? 0, spin: random(6.28), roll: o.roll ?? random(-4, 4), tex: Math.floor(random(8)), grow: o.grow || 0, floor: o.floor }); }
   /* 小兔的脸上要干干净净：火星、星芒、绒屑飘到五官附近就淡掉，飘开了再亮。face 是五官那一圈在 z = 0 上的位置和半宽、半高，near 是离它多远（1 以内看不见）。 */
   const face = { x: 0, y: 0, a: 0, b: 0, D: 1 }, shun = v => Object.assign(face, v), near = b => { if (!face.a || b.z < 0 || b.kind === 3 || b.kind === 5) return 9; const k = face.D / Math.max(1, face.D - b.z); return Math.hypot((b.x * k - face.x) / face.a, (b.y * k - face.y) / face.b); };
@@ -1505,10 +1505,10 @@ void main(){uint i=uint(gl_VertexID);vec4 r=random(i,11u),q=random(i,12u);float 
   /* ---------- 表盘：细细一圈金色刻度，行星走到哪儿亮到哪儿。拨动时往后躺倒，变成绕着银河的一圈轨道 ---------- */
   const DIAL_V = `uniform mat4 VP;uniform mat3 rot;uniform vec4 at;uniform vec2 size;out vec2 p;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;p=q*1.16;gl_Position=VP*vec4(at.xyz+rot*vec3(p*size,0.),1.);}`;
   const DIAL_F = `in vec2 p;out vec4 o;uniform vec2 size;uniform float hand,full,alpha,time,dpr;const float PI=3.14159265;
-float line(float d,float w){return smoothstep(w+.75,w-.35,abs(d));}
+float line(float d,float w){return (1.-smoothstep(w-.35,w+.75,abs(d)));}
 void main(){float r=length(p),a=atan(p.x,p.y),px=length(p*size)/max(r,1e-3),R=(r-1.)*px,keep=mix(1.-smoothstep(1.44,1.60,abs(a)),1.,full);if(keep<=0.)discard;
   float g=line(R,.55)+line(R+size.y*.024,.35)*.55,t=a/(PI/60.),i=floor(t+.5),big=step(.5,1.-abs(mod(i,5.))),da=(t-i)*(PI/60.)*px,tick=line(da,mix(.35,.65,big))*step(R,-size.y*.024)*step(-size.y*mix(.044,.076,big),R)*mix(.62,1.,big);g+=tick;
-  float dot_=big*smoothstep(2.6,1.4,length(vec2(da,R)));g+=dot_*1.1;float lit=smoothstep(.10,-.02,a-hand)*smoothstep(-PI,-1.2,a),near=exp(-abs(a-hand)*3.2);
+  float dot_=big*(1.-smoothstep(1.4,2.6,length(vec2(da,R))));g+=dot_*1.1;float lit=(1.-smoothstep(-.02,.10,a-hand))*smoothstep(-PI,-1.2,a),near=exp(-abs(a-hand)*3.2);
   vec3 c=mix(vec3(1.,.76,.46),vec3(1.,.90,.68),.5+.5*cos(a*2.));float k=g*keep*alpha*(.40+.55*lit+1.3*near);o=vec4(c*k,k*.35);}`;
 
   /* ---------- 贴一张图、一团柔光 ---------- */
@@ -1520,7 +1520,7 @@ void main(){float r=length(p),a=atan(p.x,p.y),px=length(p*size)/max(r,1e-3),R=(r
   const HALO_F = NOISE + `in vec2 uv;out vec4 o;uniform vec3 color;uniform float alpha,rays,time;void main(){vec2 p=uv*2.-1.;float d=length(p);if(d>1.)discard;float a=atan(p.y,p.x),k=exp(-d*d*7.)*.8+exp(-d*2.6)*.34*(1.-d);if(rays>0.)k+=rays*(.5+.5*soft(vec2(a*4.+time*.2,1.)))*pow(max(0.,1.-d),2.)*(.35+.65*soft(vec2(a*11.-time*.3,5.)))*.6;o=vec4(color*k*alpha*(1.-d*d),0.);}`;
 
   /* 烟花放过以后留下的一团薄烟，被余光照着，慢慢散开。 */
-  const PUFF_F = NOISE + `in vec2 uv;out vec4 o;uniform vec3 color;uniform float alpha,seed,time;void main(){vec2 p=uv*2.-1.;float d=length(p);if(d>1.)discard;vec2 q=p*2.1+seed*7.;float n=soft(q+time*.06)*.55+soft(q*2.3-time*.05)*.30+soft(q*4.9)*.15;float k=smoothstep(1.,.15,d+(.5-n)*.55)*(.30+1.1*n*n);o=vec4(color*k*alpha,0.);}`;
+  const PUFF_F = NOISE + `in vec2 uv;out vec4 o;uniform vec3 color;uniform float alpha,seed,time;void main(){vec2 p=uv*2.-1.;float d=length(p);if(d>1.)discard;vec2 q=p*2.1+seed*7.;float n=soft(q+time*.06)*.55+soft(q*2.3-time*.05)*.30+soft(q*4.9)*.15;float k=(1.-smoothstep(.15,1.,d+(.5-n)*.55))*(.30+1.1*n*n);o=vec4(color*k*alpha,0.);}`;
   /* ---------- 银河底下的星云：贴在同一个盘面上，顺着同样的旋臂。中间一团暖光，往外是粉、紫、冰蓝，臂的内侧有一道暗的尘带 ---------- */
   const NEBULA_V = `uniform mat4 VP;uniform mat3 rot;uniform vec4 at;uniform float size;out vec2 q;void main(){q=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*1.24;gl_Position=VP*vec4(at.xyz+rot*vec3(q.x,0.,q.y)*size,1.);}`;
   const NEBULA_F = NOISE + `in vec2 q;out vec4 o;uniform float alpha,spin,twist,whirl,time;
@@ -1613,7 +1613,7 @@ const Hang = (() => {
   const list = [], G = 860; let gl, cord, vao, hoop, pins = [], rise = 0, s = 1, W = 1, H = 1, unit = 1, slack = 0, time = 0;
   /* 一截金线：细细的两股捻在一起，一截亮一截暗，末端穿一颗小珠子。 */
   const CORD_V = `uniform mat4 VP;uniform vec4 a,b;uniform float wide;out vec2 q;void main(){float e=float(gl_VertexID>>1),k=float(gl_VertexID&1)*2.-1.;vec2 d=b.xy-a.xy;float l=max(length(d),.001);d/=l;vec3 P=mix(a.xyz,b.xyz,e);P.xy+=vec2(-d.y,d.x)*k*wide;q=vec2(e*l,k*wide);gl_Position=VP*vec4(P,1.);}`;
-  const CORD_F = `in vec2 q;out vec4 o;uniform vec4 tint;uniform vec3 knob;uniform float r,blur,bead,ball;void main(){float ply=.5+.5*sin((q.x+q.y*1.6)/r*1.15),m=smoothstep(blur,-blur,abs(q.y)-r*(.40+.05*ply));vec3 yarn=tint.rgb*mix(.86,1.10,ply);vec2 e=vec2(q.x-bead,q.y);float n=smoothstep(blur,-blur,length(e)-ball),h=clamp(1.-length(e-vec2(-.35,.35)*ball)/ball,0.,1.);vec3 c=mix(yarn,knob*(.92+.5*h*h),n*step(.001,knob.r));m=max(m,n)*tint.a;o=vec4(c*m,m);}`;
+  const CORD_F = `in vec2 q;out vec4 o;uniform vec4 tint;uniform vec3 knob;uniform float r,blur,bead,ball;void main(){float ply=.5+.5*sin((q.x+q.y*1.6)/r*1.15),m=(1.-smoothstep(-blur,blur,abs(q.y)-r*(.40+.05*ply)));vec3 yarn=tint.rgb*mix(.86,1.10,ply);vec2 e=vec2(q.x-bead,q.y);float n=(1.-smoothstep(-blur,blur,length(e)-ball)),h=clamp(1.-length(e-vec2(-.35,.35)*ball)/ball,0.,1.);vec3 c=mix(yarn,knob*(.92+.5*h*h),n*step(.001,knob.r));m=max(m,n)*tint.a;o=vec4(c*m,m);}`;
   function start(context) { gl = context; cord = program(CORD_V, CORD_F); vao = gl.createVertexArray(); }
   function load(box, stars) { ({ s, W, H, unit, pins } = box); if (hoop) gl.deleteTexture(hoop); hoop = GL.image(Almanac.hoop(Math.min(4, unit * s * box.dpr * 1.1))); list.length = 0; for (const q of stars) list.push({ hx: q.x, hy: q.y, root: q.root, long: q.y - q.root, size: q.size, tilt: q.turn, salt: random(9) }); reset(); }
   function reset() { slack = rise = 0; for (const q of list) Object.assign(q, { mode: 'hang', x: q.hx, y: q.hy, ox: q.hx, oy: q.hy, ax: q.hx, ay: q.root, z: 0, az: 0, yaw: 0, yawV: 0, spin: 0, spinV: 0, vx: 0, vy: 0, age: 0, big: 1, alpha: 1, lift: 0, shut: false }); }
@@ -1687,7 +1687,7 @@ float pit(float s,float y,float k){vec2 p=dir*s+vec2(-dir.y,dir.x)*y;float c=cos
 vec4 back(float s,float y,float t){float a=cover(s,y,0.),e=cover(s,y,2.6),k=smoothstep(1.5708,3.05,t);vec2 g=where(s,y);float n=soft(g*46.)*.6+soft(g*120.+7.)*.4;vec3 c=vec3(1.,.955,.892)*(.945+.075*n);c=mix(vec3(.96,.72,.36)*(.80+.34*n),c,smoothstep(.62,.93,e));c*=mix(vec3(.94,.79,.72),vec3(1.),k);float b=(t-2.35)/.42;c+=vec3(.12,.105,.09)*exp(-b*b);c+=vec3(1.,.70,.36)*light*.16*(1.-k);return vec4(c,1.)*a;}
 void main(){float x=dot(q,dir),y=dot(q,vec2(-dir.y,dir.x));vec4 c=vec4(0.);
   // 刚翘起一点的时候，洞里漏出来的是暖光；越揭越多，像天慢慢黑下来，从晚霞变成外头的夜空
-  vec2 on=q+slip;float hx=dot(on,dir),hy=dot(on,vec2(-dir.y,dir.x)),deep=pit(hx,hy,1.),hole=smoothstep(.30,.46,deep)*smoothstep(f+1.,f-2.,x),lit=exp(-max(0.,f-x)/(R*.20)),w=clamp(warm.x-(q.y/R+.45)*.34*(1.-warm.x)*3.,0.,1.),dim=smoothstep(0.,.55,warm.x);vec3 dusk=mix(vec3(.36,.27,.68),vec3(1.,.62,.64),smoothstep(.10,.60,w));dusk=mix(dusk,mix(vec3(1.,.86,.67),vec3(1.,.97,.89),lit),smoothstep(.55,1.,w));dusk*=mix(vec3(.80,.72,.82),vec3(1.),smoothstep(.45,.95,pit(hx-R*.05,hy+R*.02,1.04)));vec4 gleam=vec4(dusk*dim+vec3(1.,.70,.52)*lit*warm.y*.50*(1.-dim),dim)*hole;
+  vec2 on=q+slip;float hx=dot(on,dir),hy=dot(on,vec2(-dir.y,dir.x)),deep=pit(hx,hy,1.),hole=smoothstep(.30,.46,deep)*(1.-smoothstep(f-2.,f+1.,x)),lit=exp(-max(0.,f-x)/(R*.20)),w=clamp(warm.x-(q.y/R+.45)*.34*(1.-warm.x)*3.,0.,1.),dim=smoothstep(0.,.55,warm.x);vec3 dusk=mix(vec3(.36,.27,.68),vec3(1.,.62,.64),smoothstep(.10,.60,w));dusk=mix(dusk,mix(vec3(1.,.86,.67),vec3(1.,.97,.89),lit),smoothstep(.55,1.,w));dusk*=mix(vec3(.80,.72,.82),vec3(1.),smoothstep(.45,.95,pit(hx-R*.05,hy+R*.02,1.04)));vec4 gleam=vec4(dusk*dim+vec3(1.,.70,.52)*lit*warm.y*.50*(1.-dim),dim)*hole;
   // 影子：贴着的部分淡淡一圈，翘起来的部分远一点、散一点
   vec2 low=q-vec2(1.6,-3.2)*R/46.;float lx=dot(low,dir),ly=dot(low,vec2(-dir.y,dir.x)),sh=smoothstep(f-R*.10,f+R*.16,lx)*cover(lx,ly,3.2)*.34;vec2 far=q-vec2(.10,-.20)*(4.+r*1.7);float fx=dot(far,dir),fy=dot(far,vec2(-dir.y,dir.x)),lifted=smoothstep(f-r*.8-R*.06,f-r*.8+R*.10,fx)*cover(f-3.14159*r-(fx-f),fy,4.2)*smoothstep(0.,r*2.2,fx-f+r*2.);sh=max(sh,lifted*.42);c=gleam;over(c,vec4(vec3(.46,.20,.16)*sh,sh)*(1.-.45*hole));
   // 还贴着的那半边，底下垫一层纸色：不然洞里的夜空会从绒毛缝里透出来，像一粒小黑点
@@ -1755,9 +1755,9 @@ const Knit = (() => {
   const FRAG = NOISE + `in vec2 uv;out vec4 o;uniform sampler2D knitT,hemT,chartT;uniform vec2 view,org,hit,at;uniform sampler2D hillT;uniform vec4 grid,lamp;uniform float P,front,power,glow,tug,time,loose,snag;uniform vec3 behind;
 void main(){vec2 q=vec2(uv.x,1.-uv.y)*view,e=(q-at)/vec2(96.,64.);q.y-=tug*exp(-dot(e,e));   // 线一拽，线头附近的布跟着往下坠
   vec2 f_=q-at;float fl=length(f_),pin=snag*exp(-fl*fl/6400.);q+=f_*.40*pin;q.y-=15.*snag*exp(-abs(f_.x)/24.-f_.y*f_.y/3000.);float fold=sin(atan(f_.y,f_.x)*8.+.9)*exp(-fl/54.)*smoothstep(3.,20.,fl)*snag;   // 被星星勾住的地方：布往那一点聚，扯出几道褶
-  vec2 h=q-hit;float l=length(h),d=l-front,wave=exp(-d*d/3000.)*power,seen=smoothstep(20.,-74.,d);if(seen<=0.)discard;q-=h/max(l,1.)*wave*7.;   // 一圈波纹扫过去，针脚就显出来
+  vec2 h=q-hit;float l=length(h),d=l-front,wave=exp(-d*d/3000.)*power,seen=(1.-smoothstep(-74.,20.,d));if(seen<=0.)discard;q-=h/max(l,1.)*wave*7.;   // 一圈波纹扫过去，针脚就显出来
   vec2 g=(q-org)/grid.xy,gx=dFdx(g),gy=dFdy(g);float i=floor(g.x),n=(i+.5)/grid.z,r=floor(P),odd=mod(r,2.),ahead=(mix(n,1.-n,odd)-(P-r))*grid.z,top=r+(ahead<0.?1.:0.),v=g.y-top;if(v<-.89)discard;
-  float pulled=ahead<0.?0.:exp(-ahead*.75)*loose*smoothstep(1.7,.2,v);g.x+=(odd*2.-1.)*-.30*pulled;v+=.22*pulled;   // 眼看要轮到的几针，被线扯得歪过去、松开
+  float pulled=ahead<0.?0.:exp(-ahead*.75)*loose*(1.-smoothstep(.2,1.7,v));g.x+=(odd*2.-1.)*-.30*pulled;v+=.22*pulled;   // 眼看要轮到的几针，被线扯得歪过去、松开
   vec2 a_=vec2(8.,2.8125),b_=vec2(8.,10.);vec4 hem=smoothstep(-.89,-.78,v)*textureGrad(hemT,vec2(g.x,v+.896)/a_,gx/a_,gy/a_);float m=smoothstep(1.02,1.45,v);vec3 t=mix(hem.rgb/max(hem.a,.02),textureGrad(knitT,g/b_,gx/b_,gy/b_).rgb,m);float a=mix(hem.a,1.,m);
   vec2 cell=vec2(i,clamp(floor(v+top+1.95*abs(fract(g.x)-.5)-.6),top,grid.w-1.));   // 颜色顺着毛线走，每一针是一个 V
   vec3 c=texelFetch(chartT,ivec2(cell),0).rgb;float s=t.r,h_=hash(cell*1.37+3.1),gem=hash(vec2(i,floor(g.y))*1.71+9.4);vec2 nn=t.gb*2.-1.;vec3 N=vec3(nn,sqrt(max(.02,1.-dot(nn,nn))));
@@ -1769,7 +1769,7 @@ void main(){vec2 q=vec2(uv.x,1.-uv.y)*view,e=(q-at)/vec2(96.,64.);q.y-=tug*exp(-
   const CORD_V = `uniform mat4 VP;uniform vec2 a,c;uniform float wide,z,e,deep;out vec2 t;out float k;vec2 way(float k){k=clamp(k,0.,1.);return vec2(mix(a.x,c.x,1.-pow(1.-k,e)),mix(a.y,c.y,pow(k,e)));}
 void main(){k=float(gl_VertexID>>1)/60.;vec2 p=way(k),d=normalize(way(k+.012)-way(k-.012)+vec2(1e-4,0.));t=vec2(k,float(gl_VertexID&1));p+=vec2(-d.y,d.x)*(t.y-.5)*wide;vec4 A=VP*vec4(p,deep,1.),B=VP*vec4(p,z,1.);gl_Position=vec4(B.xy,A.z/A.w*B.w,B.w);}`; // 位置按 z 算，前后按 deep 算，躲到后面去也不会错位
   const CORD_F = `in vec2 t;in float k;out vec4 o;uniform sampler2D yarnT;uniform vec3 tint;uniform float len,run,time,lit,dir,blend,alpha;uniform vec3 tint2;
-void main(){vec4 y=texture(yarnT,vec2(k*len+run,t.y));if(y.a<.01)discard;vec3 n=y.rgb/max(y.a,.02);float near=exp(-(1.-k)*5.);vec3 c=mix(tint,tint2,smoothstep(.75,.0,k)*blend)*(.20+n.r*1.30)+vec3(1.,.72,.42)*(near*.40+lit*.12)*n.r;
+void main(){vec4 y=texture(yarnT,vec2(k*len+run,t.y));if(y.a<.01)discard;vec3 n=y.rgb/max(y.a,.02);float near=exp(-(1.-k)*5.);vec3 c=mix(tint,tint2,(1.-smoothstep(.0,.75,k))*blend)*(.20+n.r*1.30)+vec3(1.,.72,.42)*(near*.40+lit*.12)*n.r;
   float f=fract(k*len*.42+run*.42-time*.9*dir);f=exp(-(f-.5)*(f-.5)*90.);c+=vec3(1.,.82,.52)*f*(.20+lit*.5)*n.r*1.25;float cap=1.-smoothstep(.34,.5,length(vec2(max(0.,.5-k*len*11.),t.y-.5)));o=vec4(c,1.)*y.a*alpha*cap;}`;   // 一粒粒光顺着线流进星星里；线头收圆
 
   /* 布景里天和山的分界线，从左到右 48 处，占照片高度的几成。布只盖天，不盖山和树。 */
@@ -1848,7 +1848,7 @@ void tail(float x,float v,float h,out vec3 p,out vec3 n,out float ao){
   float u=v/${TR}.*${NODES - 1}.,s=clamp(u,0.,${NODES - 1}.);int i=int(min(s,${NODES - 2}.));float f=s-float(i);vec3 a=P[max(i-1,0)],b=P[i],c=P[i+1],d=P[min(i+2,${NODES - 1})];
   vec3 k=.5*(2.*b+(c-a)*f+(2.*a-5.*b+4.*c-d)*f*f+(3.*b-a-3.*c+d)*f*f*f);vec2 g=normalize((c-a)+2.*(2.*a-5.*b+4.*c-d)*f+3.*(3.*b-a-3.*c+d)*f*f).xy;g=normalize(g+vec2(1e-4,0.));k.xy+=g*(u-s)*length((c-b).xy);
   float w=k.z,e=(x-.5)*2.38,cw=cos(w),sw=sin(w);vec3 B=vec3(vec2(-g.y,g.x)*cw,sw),N=vec3(vec2(g.y,-g.x)*sw,cw);
-  float wide=${WIDE.toFixed(2)}*(1.+.05*sin(v*.9)-.08*smoothstep(3.,0.,v));p=vec3(k.xy,-14.*unit)+unit*(B*wide*sin(e)/.929+N*(3.4*(cos(e)-.37)+h*COL));n=normalize(N*cos(e)+B*sin(e)*.95+vec3(0.,.10,0.));ao=1.-.62*exp(-max(v-1.,0.)*.42);}
+  float wide=${WIDE.toFixed(2)}*(1.+.05*sin(v*.9)-.08*(1.-smoothstep(0.,3.,v)));p=vec3(k.xy,-14.*unit)+unit*(B*wide*sin(e)/.929+N*(3.4*(cos(e)-.37)+h*COL));n=normalize(N*cos(e)+B*sin(e)*.95+vec3(0.,.10,0.));ao=1.-.62*exp(-max(v-1.,0.)*.42);}
 /* 围巾上第几列、第几行、离面多高，落在哪儿。 */
 void cloth(float x,float v,float h,out vec3 p,out vec3 n,out float ao){
   if(iS.x<.5){ring(x/${RC}.,v,h,p,n,ao);q=vec2(96.+p.x,187.-p.y);p=(body*vec4(p,1.)).xyz;p.z-=zed;vec2 r=normalize(body[0].xy);n.xy=mat2(r,vec2(-r.y,r.x))*n.xy;}
@@ -1875,7 +1875,7 @@ void main(){
   float a=1.;vec3 c=vec3(.57,.5,.5);if(kind>1.5&&part<1.5){float e=max(0.,way.w-.90)*10.;if(e*e+way.z*way.z*2.6>1.)discard;}   // 流苏的头是圆的
   if(part<-.5){}
   else if(part<1.5){vec4 y=texture(woolT,t);a=texture(woolT,t,kind>1.5?0.:1.7).a;if(part<.5?a<.50:a>=.50||a<.02)discard;c=y.a>.3?y.rgb/y.a:vec3(.50,.5,.5-way.z*.42);a*=1.6;}
-  else{float d=abs(way.z);a=(.26*exp(-d*d*5.)+texture(hairT,vec2(t.x*1.35,t.y),-1.5).a*.55)*smoothstep(1.,.45,d);if(a<.012)discard;}
+  else{float d=abs(way.z);a=(.26*exp(-d*d*5.)+texture(hairT,vec2(t.x*1.35,t.y),-1.5).a*.55)*(1.-smoothstep(.45,1.,d));if(a<.012)discard;}
   vec2 m=c.gb*2.-1.;if(part>1.5)m=vec2(0.,-way.z);vec2 r=way.xy*m.x+vec2(way.y,-way.x)*m.y;vec3 n=normalize(nrm*1.35+vec3(r,sqrt(max(.05,1.-dot(m,m))))*1.05);
   float w=clamp(dot(n,sun)*.5+.5,0.,1.);w=w*w*.72+w*.28;float s=0.;for(int i=1;i<4;i++)s+=veil(q-vec2(0.,float(i)*3.2)).g;s*=.3333;   // 下巴投在围巾上的影子
   float l=(.30+.86*w)*mix(1.,c.r/.57,.62)*mix(.52,1.,tone.x)*(part>1.5?1.:mix(.60,1.10,sqrt(max(0.,1.-m.y*m.y*.96))))*tone.y*(1.-.50*s)*mix(.66,1.12,clamp(nrm.y*.5+.5,0.,1.))*(.95+.10*tone.w);float z=smoothstep(0.,1.,run);vec3 D=mix(deepC[0],deepC[1],z),M=mix(baseC[0],baseC[1],z),H=mix(liteC[0],liteC[1],z);if(kind>1.5){float far=smoothstep(.10,.95,way.w);D=mix(vec3(.70,.32,.54),vec3(.80,.50,.66),far);M=mix(vec3(.97,.62,.78),vec3(1.,.86,.89),far);H=mix(vec3(1.,.84,.91),vec3(1.,.97,.96),far);l=(l*.98-.02)*(.80+.30*tone.w)*(1.-.30*way.z*way.z);}if(part>.5&&part<1.5)l*=.84;
@@ -1888,9 +1888,9 @@ void main(){
   const SHADE_F = `uniform vec4 ra,rb,ringA,ringB;uniform vec2 oa,ob;uniform vec3 turn;uniform sampler2D skinT;uniform vec2 Q[${NODES + 1}];uniform float lod,ringK,tailK,alpha,brink;in vec2 q;out vec4 o;
 float skin(vec2 p,vec4 r,vec2 c,float f){vec2 s=vec2(mix(p.x,192.-p.x,f),p.y)-r.xy;return all(greaterThan(s,vec2(0.)))&&all(lessThan(s,r.zw))?textureLod(skinT,(c+s)/vec2(${RABBIT.wide}.,${RABBIT.high}.),lod).a:0.;}
 void main(){float a=mix(skin(q,ra,oa,turn.x),skin(q,rb,ob,turn.y),turn.z);if(a<.01)discard;vec2 p=vec2(q.x-96.,187.-q.y);
-  float x=clamp((p.x-ringA.x)/(ringA.z+6.),-1.,1.),y=ringA.y-ringB.z*sqrt(1.-x*x)-ringB.x,d=y-p.y,s=(smoothstep(13.,-3.,d)*.44+smoothstep(4.5,-1.,d)*.30)*ringK*smoothstep(-16.,-9.,d)*smoothstep(3.,-5.,p.x-brink);
+  float x=clamp((p.x-ringA.x)/(ringA.z+6.),-1.,1.),y=ringA.y-ringB.z*sqrt(1.-x*x)-ringB.x,d=y-p.y,s=((1.-smoothstep(-3.,13.,d))*.44+(1.-smoothstep(-1.,4.5,d))*.30)*ringK*smoothstep(-16.,-9.,d)*(1.-smoothstep(-5.,3.,p.x-brink));
   float l=1e3;vec2 e=p-vec2(-3.4,-3.);for(int i=0;i<${NODES};i++){float n=float(i)/${NODES}.;if(n>tailK)break;vec2 u=Q[i],v=Q[i+1]-u,w=e-u;l=min(l,length(w-v*clamp(dot(w,v)/max(dot(v,v),1e-3),0.,1.)));}
-  s=max(s,smoothstep(${(WIDE + 6).toFixed(1)},${(WIDE - 5).toFixed(1)},l)*.42*step(.02,tailK))*a*alpha;o=vec4(vec3(.36,.25,.40)*s,s);}`;
+  s=max(s,(1.-smoothstep(${(WIDE - 5).toFixed(1)},${(WIDE + 6).toFixed(1)},l))*.42*step(.02,tailK))*a*alpha;o=vec4(vec3(.36,.25,.40)*s,s);}`;
 
   function start(context) {
     gl = context; yarn = program(VERT, paper(true)); shadeP = program(SHADE_V, SHADE_F); woolT = GL.picture('wool', { repeat: true }); hairT = GL.picture('hair', { repeat: true }); coverT = GL.picture('mask-b', { mips: false, straight: true }); const ix = [], at = [];
@@ -1978,7 +1978,7 @@ vec3 stand(vec3 c,inout vec3 n){int i=int(iS.x);vec4 o=pops[i];float z=1.+o.x,k=
 void main(){
   int id=gl_VertexID,g=int(iS.x);float k=float(id/3)/${K}.,side=float(id%3)-1.,unit=hub.z*(1.+pops[g].x),n0=size[g].x*${NC}.,order=iS.z*${NC}.+iS.w,age=made[g]*(n0+2.)-order;kind=0.;gl_Position=vec4(2.,2.,2.,1.);if(age<=0.||unit<=0.)return;k=min(k,age);
   float at=(iS.x+order/n0)*.3333;at=(at-shine.x)/.055;lit=exp(-at*at)*shine.y;vec3 p,n,p2,n2;float ao,a2,fresh=exp(-max(age-1.,0.)*.045),lift=.55*fresh,r=.225*COL*unit;q=vec2(-999.);
-  cord(iS.y+.5,iS.z+.5,0.,p,n,ao);run=smoothstep(50.,-50.,p.y);
+  cord(iS.y+.5,iS.z+.5,0.,p,n,ao);run=(1.-smoothstep(-50.,50.,p.y));
   if(part<-.5){if(age<1.)return;cord(iS.y-.06+k*1.12,iS.z+.5+side*.60,-.30,p,n,ao);p=stand(p,n);nrm=n;way=vec4(1.,0.,0.,0.);t=vec2(0.);tone=vec4(.30,ao,fresh,.5);put(p);return;}
   vec3 s=loop(k),s2=loop(k+.03);float rib=.10*cos(3.14159*(iS.y+s.x)),rib2=.10*cos(3.14159*(iS.y+s2.x)),h=s.z+rib+lift;cord(iS.y+s2.x,iS.z+s2.y,s2.z+rib2+lift,p2,n2,a2);cord(iS.y+s.x,iS.z+s.y,h,p,n,ao);p2=stand(p2,n2);p=stand(p,n);
   vec2 d=p2.xy-p.xy;d=normalize(d+vec2(1e-5,0.));t=vec2((iS.y+k)*.46+iS.z*.371+iS.x*.13,.5+.5*side);tone=vec4(mix(.40,1.,smoothstep(-.30,.12,s.z+rib)),ao,fresh,fract(sin(iS.z*12.9898+iS.x*7.)*43758.5));
@@ -2026,7 +2026,7 @@ void main(){vec4 c=texture(pic,uv,-.4);c*=smoothstep(-2.,7.,pos.y-foot.y);if(c.a
   const HEAP_F = Optics.NOISE + `in vec2 uv;out vec4 o;uniform float shade,alpha,warm,dpr,seed,glow;uniform vec3 skyC,sunC,ground;void main(){if(shade>.5){vec2 p=uv*2.-1.;float d=dot(p,p);if(d>1.)discard;float a=exp(-d*(shade>1.5?2.3:3.2))*(1.-d)*alpha;o=vec4((shade>1.5?vec3(1.20,1.03,.76):vec3(.17,.16,.42))*a,a);return;}
   // 一小堆蓬松的雪：上沿有几个鼓包，下沿化进雪地里
   float x=uv.x*2.-1.,y=1.-uv.y,e=1.-x*x;if(e<=0.)discard;float top=pow(e,1.35)*(.74+.13*sin(x*4.3+seed)+.09*sin(x*9.1+seed*2.3)+.03*sin(x*21.+seed*1.7)),g=hash(floor(gl_FragCoord.xy/max(1.,dpr)))-.5,d=top-y+g*.05;float a=smoothstep(0.,.20,d)*smoothstep(-.02,.52,y+.06*e)*alpha;if(a<.004)discard;
-  float k=clamp(y/max(top,.05),0.,1.);vec3 b=mix(vec3(.47,.47,.76),vec3(.87,.86,.98),smoothstep(.10,.95,k-.16*x));b*=(vec3(.66)+skyC*.18+sunC*.24)*(1.+g*.10);b+=vec3(1.,.66,.36)*warm*.12*k;b*=ground;/* 里头埋着一颗亮着的星星：越靠中间、越靠下越透 */float in_=glow*exp(-x*x*3.4)*smoothstep(1.12,.10,k);b=mix(b,mix(vec3(1.22,1.02,.66),vec3(1.10,.98,.84),k),clamp(in_*.95,0.,1.));o=vec4(b*a,a);}`;
+  float k=clamp(y/max(top,.05),0.,1.);vec3 b=mix(vec3(.47,.47,.76),vec3(.87,.86,.98),smoothstep(.10,.95,k-.16*x));b*=(vec3(.66)+skyC*.18+sunC*.24)*(1.+g*.10);b+=vec3(1.,.66,.36)*warm*.12*k;b*=ground;/* 里头埋着一颗亮着的星星：越靠中间、越靠下越透 */float in_=glow*exp(-x*x*3.4)*(1.-smoothstep(.10,1.12,k));b=mix(b,mix(vec3(1.22,1.02,.66),vec3(1.10,.98,.84),k),clamp(in_*.95,0.,1.));o=vec4(b*a,a);}`;
 
   function start(context) {
     gl = context; prog = program(VERT, FRAG); heap = program(HEAP_V, HEAP_F); treeT = GL.picture('tree'); blank = gl.createVertexArray();
@@ -2148,7 +2148,7 @@ const Portrait = (() => {
   const me = { age: -1, x: 0, y: 0, z: -40, k: 1, pour: 2.85, fire: 4.32, done: 6.5, count: 0, smile: 0 }, N = 128, CX = 96.5, CY = 83; let gl, prog, dot, vao, vbo, data, points = null;
   const PATH = RANDOM + `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 c;layout(location=3) in vec4 d;uniform mat4 VP;uniform vec4 at,lane[48];uniform vec2 hub;uniform float T,pour,unit,dpr;uniform vec2 view;out vec3 col;
 /* 垂耳晚半拍，绕着耳根晃。 */
-vec2 flop(vec2 p,float t){float e=smoothstep(33.,47.,abs(p.x))*smoothstep(16.,-14.,p.y),s=sign(p.x),w=s*e*(.34*exp(-2.1*t)*cos(7.2*t+.5)+.035*sin(t*2.6));vec2 r=vec2(s*41.,12.),q=p-r;return r+vec2(q.x*cos(w)-q.y*sin(w),q.x*sin(w)+q.y*cos(w));}
+vec2 flop(vec2 p,float t){float e=smoothstep(33.,47.,abs(p.x))*(1.-smoothstep(-14.,16.,p.y)),s=sign(p.x),w=s*e*(.34*exp(-2.1*t)*cos(7.2*t+.5)+.035*sin(t*2.6));vec2 r=vec2(s*41.,12.),q=p-r;return r+vec2(q.x*cos(w)-q.y*sin(w),q.x*sin(w)+q.y*cos(w));}
 float going;
 bool smile(){return c.x>2.5&&c.x<5.5;}
 /* 漩涡上的一条条跑道：第 d.z 颗火种身后 d.w 秒的地方。xy 是位置，z 是远近，w 是还亮不亮。 */
@@ -2279,7 +2279,7 @@ const Wish = (() => {
   const FRAG = Optics.NOISE + PACE + `in vec2 uv,q;in vec3 pos;out vec4 o;uniform sampler2D pic,map;uniform vec4 cell,core,hand;uniform vec3 coreC,halo;uniform vec2 half_,wave;uniform float t,s,alpha,under,burst,time;
 float puff(float a){return a<=0.?0.:1.-exp(-8.2*a)*(cos(13.5*a)+.60*sin(13.5*a));}
 void main(){vec4 m=texture(map,uv);vec2 off=(m.rg-.5)*${FAR}.;float D=(m.a-.5)*${DEEP}.,d=length(off),r=max(7.,d-D),a=t-when(m.b);if(a<=0.&&burst<=0.)discard;float bump=((q.x+q.y*.42)/(half_.x+half_.y*.42)*.5+.5-wave.x)/.085,gild=exp(-bump*bump*1.1)*min(1.,wave.y);bump=exp(-bump*bump*.8)*wave.y*.62;
-  if(under>.5){float w=smoothstep(43.,-6.,D);w*=w;{vec2 e=half_-abs(q);w*=smoothstep(0.,26.,min(e.x,e.y));}float g=clamp(a*4.,0.,1.),hot=exp(-max(a,0.)*2.2);w*=mix(g,1.,burst)*alpha;o=vec4(vec3(.05,.03,.16)*w*.46+halo*halo*w*(.13+.50*hot*g+.30*bump),w*.46);return;}
+  if(under>.5){float w=(1.-smoothstep(-6.,43.,D));w*=w;{vec2 e=half_-abs(q);w*=smoothstep(0.,26.,min(e.x,e.y));}float g=clamp(a*4.,0.,1.),hot=exp(-max(a,0.)*2.2);w*=mix(g,1.,burst)*alpha;o=vec4(vec3(.05,.03,.16)*w*.46+halo*halo*w*(.13+.50*hot*g+.30*bump),w*.46);return;}
   if(D>48.)discard;
   float g=burst>0.?1.+.30*sin(burst*1.5708)-1.25*burst*burst:puff(a);g*=1.+.16*bump;vec2 h=pos.xy-hand.xy;g*=1.-.20*hand.w*exp(-dot(h,h)/(hand.z*hand.z));g=max(g,.02);
   vec2 k=cell.zw/(half_*2.)*vec2(1.,-1.),to=off*(1.-1./g);vec4 c=textureGrad(pic,uv+to*k,dFdx(uv),dFdy(uv));c*=1.-smoothstep(r+5.,r+11.,d/g);
@@ -2438,10 +2438,10 @@ void main(){uint id=uint(gl_InstanceID)*64u+uint(gl_VertexID);vec4 r=random(id,5
   /* 笔尖上的火花：细细短短的亮线，从星星身后往四面蹦出去，走一点就灭。 */
   const SPARK_V = Optics.RANDOM + `uniform mat4 VP;uniform vec3 at;uniform float unit,time,alpha,rate,reach;out vec2 q;out vec3 c;void main(){uint i=uint(gl_InstanceID);vec4 r=random(i,61u);float run=time*rate*mix(.75,1.35,r.x)+r.y*9.,n=floor(run),f=run-n;vec4 g=random(i+uint(n)*131u,62u);float a=g.x*6.2831853,far=reach*mix(.45,1.,g.y),go=1.-(1.-f)*(1.-f),r1=mix(7.,far,go),l=mix(4.,15.,g.z*g.z)*(1.-f*.6);vec2 d=vec2(cos(a),sin(a)),s=vec2(-d.y,d.x);q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   vec2 p=at.xy+(d*(r1+q.y*l*.5)+s*q.x*1.0-vec2(0.,f*f*9.))*unit;gl_Position=VP*vec4(p,at.z,1.);c=mix(vec3(1.,.95,.84),vec3(1.,.66,.34),f*.8+g.w*.2)*pow(1.-f,1.3)*smoothstep(0.,.12,f)*alpha*(.5+g.w);}`;
-  const SPARK_F = `in vec2 q;in vec3 c;out vec4 o;void main(){o=vec4(c*exp(-q.x*q.x*7.)*smoothstep(-1.,.7,q.y)*smoothstep(1.,.8,q.y),0.);}`;
+  const SPARK_F = `in vec2 q;in vec3 c;out vec4 o;void main(){o=vec4(c*exp(-q.x*q.x*7.)*smoothstep(-1.,.7,q.y)*(1.-smoothstep(.8,1.,q.y)),0.);}`;
   /* 中间聚成的那颗星芒：四道长的，四道短的。 */
   const FLARE_V = `uniform mat4 VP;uniform vec4 at;uniform float turn;out vec2 q;void main(){q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;float s=sin(turn),t=cos(turn);gl_Position=VP*vec4(at.xy+vec2(q.x*t-q.y*s,q.x*s+q.y*t)*at.w,at.z,1.);}`;
-  const FLARE_F = `in vec2 q;out vec4 o;uniform vec3 color;uniform float alpha;void main(){float d=length(q);if(d>1.)discard;vec2 p=abs(q),r=abs(vec2(q.x+q.y,q.x-q.y))*.7071;float g=exp(-p.x*34.-p.y*3.4)+exp(-p.y*34.-p.x*3.4)+(exp(-r.x*32.-r.y*7.5)+exp(-r.y*32.-r.x*7.5))*.55,h=exp(-d*d*110.)*1.3+exp(-d*d*13.)*.20;o=vec4(mix(color,vec3(1.,.97,.92),clamp(g*.6+h,0.,1.))*(g*1.2+h)*alpha*smoothstep(1.,.45,d),0.);}`;
+  const FLARE_F = `in vec2 q;out vec4 o;uniform vec3 color;uniform float alpha;void main(){float d=length(q);if(d>1.)discard;vec2 p=abs(q),r=abs(vec2(q.x+q.y,q.x-q.y))*.7071;float g=exp(-p.x*34.-p.y*3.4)+exp(-p.y*34.-p.x*3.4)+(exp(-r.x*32.-r.y*7.5)+exp(-r.y*32.-r.x*7.5))*.55,h=exp(-d*d*110.)*1.3+exp(-d*d*13.)*.20;o=vec4(mix(color,vec3(1.,.97,.92),clamp(g*.6+h,0.,1.))*(g*1.2+h)*alpha*(1.-smoothstep(.45,1.,d)),0.);}`;
   function start(context) {
     gl = context; P = { core: program(CORE_V, CORE_F), mist: program(MIST_V, MIST_F), dust: program(DUST_V, DUST_F), spark: program(SPARK_V, SPARK_F), flare: program(FLARE_V, FLARE_F) }; bare = gl.createVertexArray(); vbo = buffer(verts, gl.DYNAMIC_DRAW);
     vao = layout([{ buffer: vbo, stride: 32, at: [[0, 4, 0], [1, 4, 16]] }]); dotVao = layout([{ buffer: vbo, stride: 64 * EVERY, at: [[0, 4, 0], [1, 4, 16]] }]); oneVao = layout([{ buffer: vbo, stride: 64, at: [[0, 4, 0, 1], [1, 4, 16, 1]] }]);
@@ -2525,7 +2525,7 @@ void main(){
   qa.x=mix(qa.x,192.-qa.x,turn.x);qb.x=mix(qb.x,192.-qb.x,turn.y);
   vec4 c;if(turn.z<=0.)c=cell(qa,ra,oa);else if(turn.z>=1.)c=cell(qb,rb,ob);else if(lid!=0.)c=wink(q);else{vec4 A=cell(qa,ra,oa),B=cell(qb,rb,ob);float k=turn.z;c=mix(A,B,mix(k,smoothstep(.45,.55,k),smoothstep(.40,.85,abs(A.a-B.a))));}   // 一张有、一张没有的地方，在正中间那一下干脆地换过去，边上不留半透明的影子
   if(reveal.x<1.){float y=(188.-p.y)/160.+sin(p.x*.19)*.012+sin(p.x*.51+1.)*.008;c*=1.-smoothstep(-.03,.03,y-reveal.x*1.12);}
-  if(over>.5){vec2 g=mix(front(qa,ra,oa),front(qb,rb,ob),turn.z);float k=g.x;c*=smoothstep(.12,.88,k+.10*sin(p.x*2.3)*sin(p.x*.77+1.));vec2 u=vec2(p.x-96.-ringA.x,187.-p.y);float x=clamp(u.x/(ringA.z+4.),-1.,1.),h=u.y-ringA.y+ringB.z*sqrt(1.-x*x)-ringB.x;c.rgb*=mix(vec3(1.),vec3(.72,.60,.74),.86*hug*smoothstep(.985,.60,g.y)*smoothstep(9.,-1.,h)*smoothstep(46.,34.,abs(u.x)));}   // 围巾戴好以后，只把挡在它前面的地方再画一遍
+  if(over>.5){vec2 g=mix(front(qa,ra,oa),front(qb,rb,ob),turn.z);float k=g.x;c*=smoothstep(.12,.88,k+.10*sin(p.x*2.3)*sin(p.x*.77+1.));vec2 u=vec2(p.x-96.-ringA.x,187.-p.y);float x=clamp(u.x/(ringA.z+4.),-1.,1.),h=u.y-ringA.y+ringB.z*sqrt(1.-x*x)-ringB.x;c.rgb*=mix(vec3(1.),vec3(.72,.60,.74),.86*hug*(1.-smoothstep(.60,.985,g.y))*(1.-smoothstep(-1.,9.,h))*(1.-smoothstep(34.,46.,abs(u.x))));}   // 围巾戴好以后，只把挡在它前面的地方再画一遍
   if(pass>.5){if(c.a<.55)discard;o=vec4(0.);return;}
   if(c.a<.004)discard;
   vec3 n=turn.z<.5?face(qa,ra,oa,turn.x):face(qb,rb,ob,turn.y);n.xy=vec2(n.x*roll.x-n.y*roll.y,n.x*roll.y+n.y*roll.x);float edge=1.-n.z;
@@ -2533,7 +2533,7 @@ void main(){
   vec3 lit=vec3(.47,.455,.47)+skyC*(.26+.16*n.y)+landC*(.5-.5*n.y)*.3+sunC*w*.60,b=mix(c.rgb*lit,c.rgb,mood.x);
   vec3 d=core.xyz-pos;float l=length(d);float g=max(0.,dot(n,d/max(l,1.))*.6+.4);b+=c.rgb*coreC*g*g*.62/(1.+l*l/(core.w*core.w));
   b+=rimC*.62*c.a*edge*edge*max(0.,dot(n,rimD)*.75+.25)*(.55+.45*c.g);
-  if(orb.w>0.){vec3 e=orb.xyz-pos;float r=length(e)/orb.w;b*=1.-vec3(.13,.21,.17)*smoothstep(1.8,.95,r)*clamp(dot(n,e/max(length(e),1.))*.7+.5,0.,1.);}
+  if(orb.w>0.){vec3 e=orb.xyz-pos;float r=length(e)/orb.w;b*=1.-vec3(.13,.21,.17)*(1.-smoothstep(.95,1.8,r))*clamp(dot(n,e/max(length(e),1.))*.7+.5,0.,1.);}
   b=mix(b,vec3(c.a),mood.y);o=vec4(b,c.a)*mood.z;
 }`;
 
