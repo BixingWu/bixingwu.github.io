@@ -655,11 +655,14 @@ void main(){vec2 p=vec2(uv.x,1.-uv.y)*view;vec4 mt=texture(mistT,uv),m1=texture(
   // 四角结着冰花，也擦得掉；散雾时最后才化
   vec4 fr=texture(frostT,vec2(uv.x,1.-uv.y));vec2 fpx=1.3/view;float fx=texture(frostT,vec2(uv.x+fpx.x,1.-uv.y)).r-texture(frostT,vec2(uv.x-fpx.x,1.-uv.y)).r,fy=texture(frostT,vec2(uv.x,1.-uv.y-fpx.y)).r-texture(frostT,vec2(uv.x,1.-uv.y+fpx.y)).r,ice=(1.-smoothstep(.12,.70,clear))*on*(1.-.45*thin)*(1.-smoothstep(.10,.75,gone*1.3-.2*cloud));
   // 小兔一哈气，冰花就从四个角往里长：每一枝快慢不一样，正在长的尖上亮一点；长好了，零零星星地闪
-  vec2 cn=min(p,view-p);float stem=length(cn)/min(view.x,view.y)/.46,front=rime*1.64-.36*soft(vec2(atan(cn.y,cn.x)*8.+dot(step(.5,uv),vec2(19.,37.)),3.))-.10*soft(p*.09/unit)-stem,bud=exp(-pow((front-.10)*9.,2.))*(1.-smoothstep(.80,1.,rime));ice*=smoothstep(0.,.14,front);
+  vec2 cn=min(p,view-p);float stem=length(cn)/min(view.x,view.y)/.46,front=rime*1.64-.36*soft(vec2(atan(cn.y,cn.x)*8.+dot(step(.5,uv),vec2(19.,37.)),3.))-.10*soft(p*.09/unit)-stem,bud=exp(-(front-.10)*(front-.10)*81.)*(1.-smoothstep(.80,1.,rime));ice*=smoothstep(0.,.14,front);
   float cell=12.*unit;vec2 gi=floor(p/cell),gh=vec2(hash(gi+2.3),hash(gi+8.1)),gp=(gi+.2+.6*gh)*cell,gd=abs(p-gp)/unit;float glint=pow(max(0.,sin(time*1.25+gh.x*44.+gh.y*9.)),26.)*step(.45,hash(gi+5.7))*smoothstep(.16,.5,texture(frostT,gp/view).r)*(exp(-gd.x*2.6-gd.y*.62)+exp(-gd.y*2.6-gd.x*.62));
-  // 被推开的水：断断续续地聚在边上，下沿多、上沿少，刚推过去的地方厚，晾一会儿就收成一小截一小截。和水珠碰着了就连成一片
-  float low=max(smoothstep(-.10,.90,in_.y),stamp*.55),fat=mix((.80+1.85*low)*(.50+1.0*soft(p*.040/unit+11.)),1.35,stamp)*unit,rt=(sr-fat*.12)/fat,ridge=(1.-smoothstep(.45,1.50,abs(rt)))*rimmed*on*(1.-smoothstep(.08,.45,gone)),hold=mix((mix(.02,.14,min(1.,damp*1.3))+.74*soft(p*.044/unit+5.))*(.50+.62*low),.85,stamp)*(1.-smoothstep(-2.,1.,st));   /* 小爪印的每一块肉垫边上，水棱是完整的一圈 */
-  vec4 b=texture(beadT,uv);float sum=b.a+ridge*hold,soft_=clamp(fwidth(sum)*.8,.02,.30),wet=smoothstep(.43-soft_,.43+soft_,sum)*on;vec2 bn=(b.a>.01?(b.rg*2.-b.a):vec2(0.))+vec2(in_.x,-in_.y)*clamp(rt*.92,-1.,1.)*ridge*.8;bn/=max(b.a+ridge*.8,.01);
+  // 被推开的水：聚在下沿，缩成一颗颗圆头的水滴，有长有短、有大有小，不匀着排；刚推过去的时候多、挨着，晾一会儿各自缩开。hump 是水面鼓多高，零就是水的边；rn 是鼓的朝向。雾只剩窄窄一条的地方存不住水（room）
+  float low=smoothstep(-.10,.90,in_.y),fresh=min(1.,damp*1.3),ridge=0.,lip=0.;vec2 rn=vec2(0.);
+  if(rimmed>0.&&abs(sr)<9.*unit){vec2 k=p/unit,tg=vec2(in_.y,in_.x);float fat=mix((1.15+1.95*low)*(.55+.85*soft(k*.031+11.)),1.35,stamp)*unit,rt=(sr+fat*.25*(1.-stamp))/fat,room=mix(1.-smoothstep(-7.5,-2.5,(textureLod(mistT,uv-in_*9.*unit/view,0.).r-.5)*24./unit),1.,stamp),n1=soft(k*.105+5.),pool=n1*.68+soft(k*.023+17.)*.32,cap=mix(clamp((pool-mix(.60,.50,fresh)-.22*(1.-low))/.14,-1.,1.),.90,stamp),
+    slope=(soft((k+tg*1.2)*.105+5.)-n1)*.68/.14/1.2;ridge=clamp(.43+.5*(cap-rt*rt),0.,1.)*rimmed*on*(1.-smoothstep(.08,.45,gone))*room*(1.-smoothstep(-2.,1.,st));rn=clamp(vec2(in_.x,-in_.y)*rt-tg*slope*fat/unit*.5*(1.-stamp),-1.,1.);   /* 小爪印的每一块肉垫边上，水是完整的一圈 */
+    lip=exp(-(sr+.3)*(sr+.3)/(.81*unit*unit))*low*rimmed*room*(1.-stamp)*(.30+.70*fresh)*(1.-smoothstep(.05,.30,gone));}
+  vec4 b=texture(beadT,uv);float sum=b.a+ridge,soft_=clamp(fwidth(sum)*.8,.02,.30),wet=smoothstep(.43-soft_,.43+soft_,sum)*on;vec2 bn=((b.a>.01?(b.rg*2.-b.a):vec2(0.))+rn*ridge)/max(b.a+ridge,.01);lip*=1.-wet;
   // 刚擦过的玻璃上留着一层薄水，顺着手的方向有几道很淡的痕，一会儿就干了
   float film=damp*cleft*(1.-wet);vec3 see=texture(src,uv).rgb;
   vec3 near=texture(hazeA,uv+gr.xy*vec2(-1.,1.)*gr.z*6.*unit/view).rgb,far=texture(hazeB,uv).rgb;
@@ -670,7 +673,7 @@ void main(){vec2 p=vec2(uv.x,1.-uv.y)*view;vec4 mt=texture(mistT,uv),m1=texture(
   {vec2 e=(p-ember.xy)/ember.z;float q2=dot(e,e);fog=mix(fog,vec3(1.,.872,.642),(.62*exp(-.95*q2)+.30*exp(-3.2*q2))*step(1.,ember.z));}
   // 水是清的：淌过粉色数字的水痕要淡、要亮，不能像红的
   vec3 pale=vec3(.955,.930,.985);float track=smoothstep(.2,3.4,st)*(1.-smoothstep(-.5,.5,sr));see=mix(see,pale,track*.60*smoothstep(.10,.32,see.r-see.g));see+=vec3(.95,.97,1.)*clamp(dot(vec2(m1.a-m2.a,m3.a-m4.a),vec2(-.55,.83)),-.2,.3)*film*(.03+.10*brim);
-  vec3 c=mix(see,fog,thick);
+  vec3 c=mix(see,fog,thick);c+=vec3(.95,.97,1.)*lip*.085*on;
   float f1=fr.r*ice,f2=fr.g*ice;c=mix(c,vec3(.84,.89,1.)*(.66+.38*lum),f2*.50);c=mix(c,vec3(.965,.98,1.),clamp(f1*.92,0.,.86));c+=vec3(1.)*clamp((-fx*.6-fy*.8)*.55,-.05,.16)*ice;c+=vec3(.92,.97,1.)*(f1*bud*.70+glint*ice*.55);
   // 水珠和水棱都像小透镜，里头是倒过来的屋子，颜色淡，只看得出是清水：朝着光的上沿暗一线，光穿过去聚在下沿，左上角一点高光。bn 是鼓的朝向，y 往下是正的
   if(wet>.003){float r2=min(1.,dot(bn,bn));vec3 n=vec3(bn,sqrt(1.-r2*.96)),w=mix(texture(hazeA,uv-bn*vec2(30.,-30.)*unit/view).rgb,see,.30);w=mix(w,pale,.55*smoothstep(.06,.24,w.r-w.g));float lit=dot(bn,vec2(-.55,-.83));
@@ -709,7 +712,7 @@ void main(){vec2 p=vec2(uv.x,1.-uv.y)*view;vec4 mt=texture(mistT,uv),m1=texture(
   function resize() { if (me.on > 0) { const keep = { ...me }; fog(true); Object.assign(me, keep, { wiped: 0 }); } }
   function fog(now) {
     free(); const { w, h } = L, k = min(1, 900 / max(w, h)), el = gl.canvas; mist = canvas(Math.round(w * k), Math.round(h * k)); beads = canvas(Math.round(w * min(2, Stage.S.dpr)), Math.round(h * min(2, Stage.S.dpr))); pane = canvas(el.width, el.height); let a = w, b = h; for (let i = 0; i < 6; i++) { a = max(2, ceil(a / 2)); b = max(2, ceil(b / 2)); chain.push(canvas(a, b)); } // 按网页像素算，屏幕再细，雾也一样浓
-    onto(mist); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); u = clamp(min(w, h) / 390, .8, 1.7); cw = ceil(w / (26 * u)); ch = ceil(h / (26 * u)); cells = new Uint8Array(cw * ch); rain.length = 0; late.length = 0; drip = 0; Object.assign(me, { on: now ? 1 : 0, rime: 0, gone: 0, wiped: 0, airy: 0, thin: 0, clearing: -1, since: 0, want: 0, blow: 0, from: [w / 2, h / 2] });
+    onto(mist); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); u = clamp(min(w, h) / 390, .8, 1.7); cw = ceil(w / (26 * u)); ch = ceil(h / (26 * u)); cells = new Uint8Array(cw * ch); rain.length = 0; late.length = 0; prints.length = 0; drip = 0; Object.assign(me, { on: now ? 1 : 0, rime: 0, gone: 0, wiped: 0, airy: 0, thin: 0, clearing: -1, since: 0, want: 0, blow: 0, from: [w / 2, h / 2] });
     frostT = GL.image(frost(w, h), { mips: false }); grainT ??= dew(); const n = Math.round(w * h / (19000 * u * u)); for (let i = 0; i < n; i++) { const x = random(w), y = random(h), r = (random(1.9, 3) + random() ** 4 * 3.6) * u; if (abs(y / h - .86) < .06 && abs(x / w - .5) < .34 || abs(x - L.x) < min(w, h) * .3 && abs(y - L.y * .62) < min(w, h) * .26 || crowd(x, y, r)) continue; bead(x, y, r, { still: true }); } // 小兔脸前和提示字那儿不落水珠
   }
   /* 旁边已经有水珠了。水珠要一颗一颗分得开：两颗粘在一起像只小飞虫，两颗并排像一双眼睛。 */
@@ -719,21 +722,21 @@ void main(){vec2 p=vec2(uv.x,1.-uv.y)*view;vec4 mt=texture(mistT,uv),m1=texture(
   function bead(x, y, r, o = {}) { if (rain.length >= MAX) return null; const q = { x, y, r, from: y, stop: 1e9, v: 0, hold: random(.3, 1.6), way: random(-1, 1), tall: 1, salt: random(99), lastY: y, lastX: x, still: false, age: 0, ...o }; rain.push(q); return q; }
 
   /* 擦一笔。坐标是网页像素；power 小于 1 是蹭了一下，没擦透。 */
-  const strokes = []; let salt = 0;
+  const strokes = [], prints = []; let salt = 0;
   /* 擦出来的是一只爪子的样子：一个圆掌，前面三个脚趾。都按「爪子半宽 = 1」算，[横, 竖, 半径]。和 paws.js 里那只对得上。 */
   const SOLE = [[0, .10, .90], [-.56, -.36, .43], [0, -.56, .43], [.56, -.36, .43]];
   function wipe(x0, y0, x1, y1, r = 25 * u, wet = true, turn = 0) {
-    if (!mist || me.clearing >= 0) return; const c = cos(turn) * r, s = sin(turn) * r; SOLE.forEach(([a, b, k], i) => { const x = a * c - b * s, y = a * s + b * c; strokes.push([x0 + x, y0 + y, x1 + x, y1 + y, k * r, 1, 0, salt + i * 1.7]); }); me.wet = 6; const d = hypot(x1 - x0, y1 - y0), n = max(1, ceil(d / (9 * u))); for (let i = 0; i <= n; i++) mark(lerp(x0, x1, i / n), lerp(y0, y1, i / n), r);
+    if (!mist || me.clearing >= 0) return; const c = cos(turn) * r, s = sin(turn) * r; SOLE.forEach(([a, b, k], i) => { const x = a * c - b * s, y = a * s + b * c; strokes.push([x0 + x, y0 + y, x1 + x, y1 + y, k * r, 1, 0, salt + i * 1.7]); }); me.wet = 6; const d = hypot(x1 - x0, y1 - y0), n = max(1, ceil(d / (9 * u))); /* 蹭到了爪印就整个擦掉，不剩半截弯线 */ for (let i = prints.length - 1; i >= 0; i--) { const q = prints[i], t = clamp(((q.x - x0) * (x1 - x0) + (q.y - y0) * (y1 - y0)) / max(1, d * d)); if (hypot(q.x - lerp(x0, x1, t), q.y - lerp(y0, y1, t)) < r * .92 + q.r * .62) { strokes.push([q.x, q.y, q.x, q.y, q.r * 1.34, 1, 0, salt]); prints.splice(i, 1); } } for (let i = 0; i <= n; i++) mark(lerp(x0, x1, i / n), lerp(y0, y1, i / n), r);
     // 手指经过的水珠都推走，攒够了就从下沿挂下来
     for (let i = rain.length - 1; i >= 0; i--) { const q = rain[i], t = clamp(((q.x - x0) * (x1 - x0) + (q.y - y0) * (y1 - y0)) / max(1, d * d)), a = q.x - lerp(x0, x1, t), b = q.y - lerp(y0, y1, t); if (hypot(a, b) < r * 1.02 && q.age > .15) { if (wet) drip += q.r * .7; rain.splice(i, 1); } }
     if (!wet) return; const a = Math.atan2(y1 - y0, x1 - x0), side = cos(a) > 0 ? 1 : -1, foot = () => { const k = random(); return [lerp(x0, x1, k) - sin(a) * side * r, lerp(y0, y1, k) + abs(cos(a)) * r]; }; drip += d * r * .0011;
-    if (random() < d / (64 * u)) { const [x, y] = foot(), k = (1.7 + random() ** 2.2 * 3) * u; if (!crowd(x, y, k, random(12, 58))) bead(x, y + random(-.2, .8) * u, k, { still: true }); } // 下沿挂着几颗小水珠，和水棱连着
+    if (random() < d / (64 * u)) { const [x, y] = foot(), k = (1.7 + random() ** 2.2 * 3) * u; if (!crowd(x, y, k, random(20, 64))) bead(x, y + random(-.2, .8) * u, k, { still: true }); } // 下沿挂着几颗小水珠，和水棱连着
     if (drip > 15 * u && rain.filter(q => !q.still).length < 2) { const [x, y] = foot(); bead(x, y + u, random(4.2, 5.6) * u, { hold: random(.25, .9), v: 3, stop: random(24, 62) * u }); drip = random(-10, 0) * u; }
   }
   /* 手指抬起来：推到最前头的那点水，留在收笔的地方，聚成一颗，停一停再往下淌。 */
   function rest(x, y, r) { salt = random(9); if (!mist || me.clearing >= 0) return; bead(x + random(-.3, .3) * r, y + r * .98, random(4, 5.2) * u, { hold: random(.35, .8), v: 2, stop: random(18, 46) * u }); }
   /* 盖一个小爪印：毛茸茸的地方蹭掉一层，肉垫按着的地方透亮。r 是爪子的半径，turn 是歪了多少。 */
-  function stamp(x, y, r, turn = 0) { if (!mist || me.clearing >= 0) return; const c = cos(turn), s = sin(turn), dot = (a, b, k, wide = 0) => { const q = v => [x + (v * c + b * s) * r, y + (v * s - b * c) * r]; strokes.push([...q(a - wide), ...q(a + wide), k * r, 1, 0, 0]); }; strokes.push([x, y, x, y, r * 1.10, .46, 2, 0]); me.wet = 6; dot(0, -.25, .33, .12); dot(-.40, .24, .20); dot(0, .45, .21); dot(.40, .24, .20); for (let i = rain.length - 1; i >= 0; i--) if (hypot(rain[i].x - x, rain[i].y - y) < r * 1.2) rain.splice(i, 1); }
+  function stamp(x, y, r, turn = 0) { if (!mist || me.clearing >= 0) return; const c = cos(turn), s = sin(turn), dot = (a, b, k, wide = 0) => { const q = v => [x + (v * c + b * s) * r, y + (v * s - b * c) * r]; strokes.push([...q(a - wide), ...q(a + wide), k * r, 1, 0, 0]); }; strokes.push([x, y, x, y, r * 1.10, .46, 2, 0]); prints.push({ x, y, r }); me.wet = 6; dot(0, -.25, .33, .12); dot(-.40, .24, .20); dot(0, .45, .21); dot(.40, .24, .20); for (let i = rain.length - 1; i >= 0; i--) if (hypot(rain[i].x - x, rain[i].y - y) < r * 1.2) rain.splice(i, 1); }
   /* 雾薄了一层：后面的东西隐约透出来，还没擦干净。most 越大越透。 */
   const thin = (x0, y0, x1, y1, r, most) => { if (mist && me.clearing < 0) strokes.push([x0, y0, x1, y1, r, most, 2, 0]); };
   function mark(x, y, r) { const k = 26 * u, a = max(0, floor((x - r * .7) / k)), b = min(cw - 1, floor((x + r * .7) / k)), c = max(0, floor((y - r * .7) / k)), d = min(ch - 1, floor((y + r * .7) / k)); for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) if (!cells[j * cw + i]) { cells[j * cw + i] = 1; me.wiped += 1 / (cw * ch); } }
@@ -1860,7 +1863,7 @@ void main(){
     cloth(iS.y+s2.x,iS.z+s2.y,s2.z+rib2+lift,p2,n2,a2);cloth(iS.y+s.x,iS.z+s.y,h,p,n,ao);
     g=p2.xy-p.xy;t=vec2((iS.y+k)*.46+iS.z*.371,.5+.5*side);tone=vec4(mix(.40,1.,smoothstep(-.30,.12,s.z+rib)),ao,fresh,fract(sin(iS.z*12.9898+iS.x*7.)*43758.5));
   }else{ // 流苏：一根根粗毛线，头上打个小结
-    int j=int(iS.y)*3;vec2 a=F[j],b=F[j+1],c=F[j+2];float k2=min(k+.04,1.04);p=vec3(mix(mix(a,b,k),mix(b,c,k),k),-15.*unit);g=mix(mix(a,b,k2),mix(b,c,k2),k2)-p.xy;n=vec3(0.,0.,1.);r*=mix(.58,.50,smoothstep(.15,1.,k))*(1.+.42*exp(-pow((k-.12)*9.,2.))+.08*sin(k*9.+iS.y*2.));t=vec2(k*.62+iS.y*.27,.5+.5*side);vec3 w=back*vec3(p.xy,1.);q=vec2(96.+w.x,187.-w.y);tone=vec4(mix(.62,1.,smoothstep(.0,.22,k)),1.,fresh,fract(iS.y*.618));}
+    int j=int(iS.y)*3;vec2 a=F[j],b=F[j+1],c=F[j+2];float k2=min(k+.04,1.04);p=vec3(mix(mix(a,b,k),mix(b,c,k),k),-15.*unit);g=mix(mix(a,b,k2),mix(b,c,k2),k2)-p.xy;n=vec3(0.,0.,1.);r*=mix(.58,.50,smoothstep(.15,1.,k))*(1.+.42*exp(-(k-.12)*(k-.12)*81.)+.08*sin(k*9.+iS.y*2.));t=vec2(k*.62+iS.y*.27,.5+.5*side);vec3 w=back*vec3(p.xy,1.);q=vec2(96.+w.x,187.-w.y);tone=vec4(mix(.62,1.,smoothstep(.0,.22,k)),1.,fresh,fract(iS.y*.618));}
   g=normalize(g+vec2(1e-5,0.));way=vec4(g,side,iS.x<1.5?0.:k);nrm=n;float wide=part>1.5?r*3.6:r*1.82;p.xy+=vec2(-g.y,g.x)*side*wide;p.z+=side==0.&&part<1.5?r:-r*.12;place(p);
 }`;
   const PICK = `uniform sampler2D coverT;uniform vec4 ra,rb;uniform vec2 oa,ob;uniform vec3 turn;
