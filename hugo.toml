@@ -37,9 +37,5 @@ source = "christmas"
 target = "static/christmas"
 
 [[module.mounts]]
-source = "thesis"
-target = "static/thesis"
-
-[[module.mounts]]
 source = "newyear"
 target = "static/newyear"
